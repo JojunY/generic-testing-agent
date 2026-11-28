@@ -116,6 +116,18 @@ class TriageTest {
     }
 
     @Test
+    void shouldGoToAHumanWhenTheSameFailureRepeatsAfterTriage() {
+        ctx.config.budgets.maxAttemptsPerItem = 5;
+        failedWith("expected 201 but was 500");
+        failedWith("expected 201 but was 500");
+
+        ctx.triage.applyTriage(st, item("observed"), s, "test-defect", "still wrong");
+
+        assertEquals(ItemStatus.NEEDS_HUMAN, s.status, "the same error fingerprint twice in a row stops the item");
+        assertTrue(s.reason.contains("twice in a row"), s.reason);
+    }
+
+    @Test
     void shouldRefuseAProductDefectOnAnExpectationNoHumanBacked() {
         GtaException e = assertThrows(
                 GtaException.class,

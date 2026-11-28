@@ -173,6 +173,11 @@ final class Triage {
                 s.reason =
                         ("flaky".equals(verdict) ? "flaky: only waiting/synchronisation may change. " : "test defect: ")
                                 + reason;
+                // plan §5.4: the same error fingerprint twice in a row stops the item, after triage too
+                if (s.lastError != null && s.lastError.repeats >= 2) {
+                    return ctx.items.needsHuman(
+                            st, item, s, "the same failure happened twice in a row: " + s.lastError.code);
+                }
                 if (s.attempts >= config.budgets.maxAttemptsPerItem) {
                     return ctx.items.needsHuman(st, item, s, "repair attempts exhausted after triage: " + reason);
                 }

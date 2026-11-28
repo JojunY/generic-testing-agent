@@ -20,6 +20,8 @@ public final class Ids {
     public static final Pattern AGENT_NAME = Pattern.compile("^gta-[a-z]+(-[a-z]+)*$");
     public static final Pattern SKILL_NAME = Pattern.compile("^gta-[a-z0-9]+(-[a-z0-9]+)*$");
     public static final Pattern REVISION = Pattern.compile("^R\\d+$");
+    /** A run id ({@link #newRunId}) anywhere in a text, such as the run folder in a log path. */
+    public static final Pattern RUN_ID_IN_TEXT = Pattern.compile("\\br\\d{14}-[0-9a-f]{7}-[a-z0-9]{4}\\b");
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT);

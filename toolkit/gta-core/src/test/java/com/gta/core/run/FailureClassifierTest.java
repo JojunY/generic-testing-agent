@@ -88,6 +88,16 @@ class FailureClassifierTest {
     }
 
     @Test
+    void shouldIgnoreTheRunIdInTheFingerprint() {
+        String a = FailureClassifier.fingerprint(
+                "TEST_TIMEOUT", "timed out — see .gta/work/runs/r20261103121500-a1b2c3d-x2p8/maven.log");
+        String b = FailureClassifier.fingerprint(
+                "TEST_TIMEOUT", "timed out — see .gta/work/runs/r20261103124501-a1b2c3d-k9m3/maven.log");
+
+        assertEquals(a, b, "every run writes its log to a new folder; the same timeout is the same failure");
+    }
+
+    @Test
     void shouldMatchTheGtaJunitFingerprintAlgorithm() {
         // value computed with com.gta.junit.Fingerprint.of("java.lang.AssertionError", "total expected 90.00 but was
         // 100.00")

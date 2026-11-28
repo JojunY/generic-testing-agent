@@ -2,6 +2,7 @@ package com.gta.core.run;
 
 import com.gta.core.error.ErrorCode;
 import com.gta.core.util.Hashes;
+import com.gta.core.util.Ids;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -138,11 +139,19 @@ public final class FailureClassifier {
                 .substring(0, 12);
     }
 
-    /** Stable fingerprint of a failure: code + message with volatile parts normalised. */
+    /**
+     * Stable fingerprint of a failure: code + message with volatile parts normalised, gtaw's own run ids included
+     * (a timeout names its run's log, a new folder every run).
+     */
     public static String fingerprint(String code, String message) {
         String m = message == null
                 ? ""
-                : message.replaceAll(VOLATILE, "#").replaceAll("\\s+", " ").trim();
+                : Ids.RUN_ID_IN_TEXT
+                        .matcher(message)
+                        .replaceAll("#")
+                        .replaceAll(VOLATILE, "#")
+                        .replaceAll("\\s+", " ")
+                        .trim();
         return Hashes.shortSha(code + "|" + m);
     }
 }
