@@ -89,6 +89,33 @@ class AssertionScannerTest {
     }
 
     @Test
+    void shouldNeitherCountNorLockWaitBoundsAndTimeouts() throws Exception {
+        String src = """
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldCreate() {
+                        await().atMost(Duration.ofSeconds(5)).pollInterval(200, MILLISECONDS)
+                                .untilAsserted(() -> assertThat(repo.count()).isEqualTo(1));
+                        assertTimeoutPreemptively(Duration.ofMillis(500), () -> service.create());
+                        verify(producer, timeout(3000)).send("orders", payload);
+                    }
+                }
+                """;
+        AssertionScanner.ScenarioOracle o = scan(src);
+        AssertionScanner.ScenarioOracle longer = scan(src.replace("ofSeconds(5)", "ofSeconds(10)")
+                .replace("200", "500")
+                .replace("ofMillis(500)", "ofMillis(900)")
+                .replace("timeout(3000)", "timeout(9000)"));
+
+        assertEquals(
+                List.of("5", "500"),
+                AssertionScanner.missingThenLiterals(List.of("5", "500", "orders"), o.tokens()),
+                "a wait bound or a timeout is not an asserted value: " + o.tokens());
+        assertEquals(o.assertionStatements(), longer.assertionStatements(), "a longer wait is a normal repair");
+    }
+
+    @Test
     void shouldNotCountRequestInputsAsExpectedValues() throws Exception {
         AssertionScanner.ScenarioOracle o = scan(TEST.replace("value(50.00)", "value(51.00)"));
 

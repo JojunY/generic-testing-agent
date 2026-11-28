@@ -136,6 +136,27 @@ public final class AssertionScanner {
         return out;
     }
 
+    /** Calls whose arguments are a wait bound or a timeout: not expected values, and not locked (plan §5.3 item 3). */
+    private static final Set<String> DURATION_CALLS = Set.of(
+            "atMost",
+            "atLeast",
+            "during",
+            "pollDelay",
+            "pollInterval",
+            "timeout",
+            "ofNanos",
+            "ofMillis",
+            "ofSeconds",
+            "ofMinutes",
+            "ofHours");
+
+    /** A literal or a constant passed straight to a duration call, such as the 5 of {@code atMost(5, SECONDS)}. */
+    static boolean isDuration(Expression e) {
+        return e.getParentNode().orElse(null) instanceof MethodCallExpr call
+                && DURATION_CALLS.contains(call.getNameAsString())
+                && call.getArguments().stream().anyMatch(a -> a == e);
+    }
+
     private static final Set<String> STIMULUS_CALLS = Set.of(
             "perform",
             "post",
@@ -444,7 +465,7 @@ public final class AssertionScanner {
 
     static void collectTokens(Statement stmt, Map<String, String> constants, Set<String> tokens) {
         for (LiteralExpr lit : stmt.findAll(LiteralExpr.class)) {
-            if (inStimulus(lit)) {
+            if (inStimulus(lit) || isDuration(lit)) {
                 continue;
             }
             if (lit instanceof StringLiteralExpr s) {
@@ -465,7 +486,7 @@ public final class AssertionScanner {
             }
         }
         for (NameExpr n : stmt.findAll(NameExpr.class)) {
-            if (!inStimulus(n)) {
+            if (!inStimulus(n) && !isDuration(n)) {
                 addSymbol(n.getNameAsString(), constants, tokens);
             }
         }
@@ -525,6 +546,12 @@ public final class AssertionScanner {
             Expression literal = literals.get(n.getNameAsString());
             if (literal != null && n.getParentNode().isPresent()) {
                 n.replace(literal.clone());
+            }
+        }
+        // a longer wait or timeout is a normal repair (plan §5.3 item 3): the locked text does not hold its value
+        for (LiteralExpr lit : copy.findAll(LiteralExpr.class)) {
+            if (isDuration(lit)) {
+                lit.replace(new NameExpr("duration"));
             }
         }
         return copy;
