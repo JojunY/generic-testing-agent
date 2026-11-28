@@ -145,6 +145,18 @@ class MavenRunnerTest {
     }
 
     @Test
+    void shouldKeepTheFullStackTraceInTheReports() throws Exception {
+        script("exit 0\n");
+
+        new MavenRunner(paths, config)
+                .run("r6", null, new TestRunner.Options("X", null, false, false), Set.of(), Set.of());
+
+        assertTrue(
+                Files.readString(root.resolve("args.txt")).contains("-DtrimStackTrace=false"),
+                "a trimmed trace drops the src/main frames that classify a failure as a product failure");
+    }
+
+    @Test
     void shouldPreferTheMavenWrapper() throws Exception {
         assumeFalse(ProcessRunner.isWindows());
         assertEquals(List.of("mvn"), new MavenRunner(paths, config).mavenCommand());

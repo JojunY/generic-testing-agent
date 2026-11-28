@@ -124,6 +124,9 @@ public class MavenRunner implements TestRunner {
                 "-Djacoco.skip=true",
                 // gtaw decides stability itself (plan §5.3): a Surefire rerun would turn a flaky failure into a pass
                 "-Dsurefire.rerunFailingTestsCount=0",
+                // the failure is classified by its first non-framework frame (plan §5.3): Surefire before 3.0.0-M6
+                // trims every frame outside the test class from the report, src/main ones included
+                "-DtrimStackTrace=false",
                 // a gtaw run: pinned Cucumber scenarios run and are checked against their fingerprint (gta-junit)
                 "-Dgta.run=true",
                 "-Dgta.results.dir=" + gtaResults));
