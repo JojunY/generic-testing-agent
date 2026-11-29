@@ -161,9 +161,12 @@ public final class Gate {
                     // a relock in this PR is a new relock record (by, reason, time) whose fingerprint matches the test
                     // now
                     OracleShard.Entry base = e.getValue();
+                    // the relock record locks the tokens it names, which may be more than the base's
                     boolean relocked = cur != null
                             && cur.relockedBy != null
-                            && fp.equals(cur.fingerprint)
+                            && OracleLock.fingerprint(
+                                            OracleLock.lockedStatements(now.assertionStatements(), cur.tokens))
+                                    .equals(cur.fingerprint)
                             && !(Objects.equals(cur.relockedBy, base.relockedBy)
                                     && Objects.equals(cur.reason, base.reason)
                                     && Objects.equals(cur.relockedAt, base.relockedAt));
@@ -214,11 +217,22 @@ public final class Gate {
                 boolean verifiedNow = shard.entrySet().stream()
                         .anyMatch(
                                 e -> e.getKey().startsWith(s.id() + "#") && rev.equals(e.getValue().scenarioRevision));
-                if (!inBase && !verifiedNow) {
+                if (inBase) {
+                    continue; // step ① checks it
+                }
+                TestOutcome tc = byScenario.get(s.id());
+                if (!verifiedNow || tc == null) {
                     r.failures.add(new Condition(
                             ErrorCode.GATE_SCENARIO_UNVERIFIED.name(),
                             s.id(),
-                            "new or changed scenario has no verified test"));
+                            verifiedNow
+                                    ? "new or changed scenario: its locked test is missing or disabled"
+                                    : "new or changed scenario has no verified test"));
+                } else if (!tc.passed()) {
+                    r.failures.add(new Condition(
+                            ErrorCode.GATE_SCENARIO_REGRESSED.name(),
+                            s.id(),
+                            "new or changed scenario: its locked test now fails: " + tc.message));
                 }
             }
         }

@@ -57,7 +57,7 @@ public final class SpecLinter {
         if (!Spec.STATUSES.contains(spec.status())) {
             issues.add("header: status must be one of " + Spec.STATUSES);
         }
-        if (!RISK_VALUES.contains(spec.risk())) {
+        if (!spec.header.getOr("risk", "4").matches("\\d+") || !RISK_VALUES.contains(spec.risk())) {
             issues.add("header: risk must be probability(1-3) x impact(1-3), i.e. one of " + RISK_VALUES);
         }
         if (API_CAPABILITIES.contains(spec.capability()) && !spec.sections.contains("access")) {
@@ -149,6 +149,14 @@ public final class SpecLinter {
                 .filter(id -> id != null && !seenIds.add(id))
                 .distinct()
                 .forEach(id -> issues.add("id '" + id + "' is used twice; plan items and the gate key on it"));
+        // answers are matched by number: "1A" must name one question
+        Set<String> openNumbers = new HashSet<>();
+        spec.openQuestions().stream()
+                .map(q -> q.number)
+                .filter(n -> !openNumbers.add(n))
+                .distinct()
+                .forEach(n ->
+                        issues.add("question " + n + ": two open questions share this number; number them 1, 2, 3"));
         for (Spec.Question q : spec.questions) {
             String qw = "question " + q.number;
             checkId(issues, qw, q.id(), flowId, 'q');

@@ -81,7 +81,7 @@ public final class Installer {
         if (!Files.exists(root.resolve("pom.xml")) && !com.gta.core.profile.PomInfo.isGradleRoot(root)) {
             throw new GtaException(
                     ErrorCode.ENV_UNSUPPORTED_BUILD,
-                    "No pom.xml or build.gradle(.kts) in " + root,
+                    "No pom.xml, build.gradle(.kts) or settings.gradle(.kts) in " + root,
                     "Run init in the root of the service's Maven or Gradle build");
         }
         @SuppressWarnings("unchecked")

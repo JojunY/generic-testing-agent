@@ -170,7 +170,13 @@ public final class SpecEditor {
         if (!text.contains("\n## Answers")) {
             text = text.stripTrailing() + "\n\n## Answers\n";
         }
-        text = text.stripTrailing() + "\n" + record.format() + "\n";
+        // at the end of the Answers section: the parser reads records only there, and a section may follow it
+        int next = text.indexOf("\n## ", text.indexOf("\n## Answers") + 1);
+        if (next < 0) {
+            text = text.stripTrailing() + "\n" + record.format() + "\n";
+        } else {
+            text = text.substring(0, next).stripTrailing() + "\n" + record.format() + "\n" + text.substring(next);
+        }
         return this;
     }
 

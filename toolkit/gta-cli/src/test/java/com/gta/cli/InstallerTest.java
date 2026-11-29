@@ -270,4 +270,25 @@ class InstallerTest {
 
         assertEquals(null, out.get("conflicts"), "line ends are not an edit: " + out);
     }
+
+    @Test
+    void shouldInstallIntoAGradleBuildWhoseRootHasOnlyASettingsFile() throws Exception {
+        Files.delete(root.resolve("pom.xml"));
+        Files.writeString(root.resolve("settings.gradle.kts"), "include(\"app\")\n");
+
+        new Installer(root).install("copilot", null, null, false, false);
+
+        assertTrue(Files.exists(root.resolve(".gta/managed-files.json")));
+    }
+
+    @Test
+    void shouldRunTheCiGateAndCommentAlsoWhenTestsFail() throws Exception {
+        new Installer(root).install("copilot", null, null, false, true);
+
+        String gate = Files.readString(root.resolve(".github/workflows/gta-gate.yml"));
+        for (String step : List.of("- name: gta gate\n", "- name: Comment on the PR\n")) {
+            int at = gate.indexOf(step) + step.length();
+            assertTrue(gate.startsWith("        if: ${{ !cancelled() }}", at), "a failing build skips " + step);
+        }
+    }
 }

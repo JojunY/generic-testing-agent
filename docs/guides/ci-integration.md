@@ -52,6 +52,7 @@ jobs:
       - name: Build and run tests
         run: mvn -B -s .mvn/nexus-settings.xml verify
       - name: gta gate
+        if: ${{ !cancelled() }}              # also when tests failed: the gate and the PR comment name the regression
         env:
           GTA_NEXUS_USER: ${{ secrets.NEXUS_USER }}          # used by gtaw to download the pinned gta-cli jar
           GTA_NEXUS_PASSWORD: ${{ secrets.NEXUS_PASSWORD }}
@@ -61,6 +62,7 @@ jobs:
           ./gtaw report --kind pr-comment > pr-comment.md
           cat gate.json
       - name: Comment on the PR
+        if: ${{ !cancelled() }}
         uses: marocchino/sticky-pull-request-comment@v2
         with: { path: pr-comment.md, header: gta }
       - name: Fail when the gate failed

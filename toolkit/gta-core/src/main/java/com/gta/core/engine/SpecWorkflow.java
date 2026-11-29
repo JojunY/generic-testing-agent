@@ -377,8 +377,9 @@ final class SpecWorkflow {
                 String where = SpecLinter.scenarioLabel(s);
                 if ("documented".equals(s.source())
                         && firstPass.stream()
-                                .anyMatch(i -> i.startsWith(where + ":")
-                                        && (i.contains("documented") || i.contains("quote")))) {
+                                .map(i -> i.startsWith(where + ":") ? i.substring(where.length()) : "")
+                                // only the issue text: the label holds the title, which may say "quote" too
+                                .anyMatch(i -> i.contains("documented") || i.contains("quote"))) {
                     ed.setElement(s.id(), "source", "observed");
                     notes.add(s.id() + " downgraded to observed (citation not verifiable)");
                 }

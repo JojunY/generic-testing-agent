@@ -236,6 +236,39 @@ class EngineTest {
     }
 
     @Test
+    void shouldNotTakeTheAuthorsTokenForTheReviewersVerdict() {
+        store.save(state(ItemStatus.AUTHORING));
+        runner.then(outcome("passed"));
+
+        engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(ItemStatus.REVIEWING, item().status);
+        assertEquals(
+                ErrorCode.STATE_STALE_SESSION,
+                assertThrows(GtaException.class, () -> engine().submitReview(ITEM, TOKEN, "accept", "looks fine"))
+                        .code(),
+                "plan §4.2: the review brief has its own token");
+    }
+
+    @Test
+    void shouldRefuseAPinThatHoldsAnotherFailureThanTheConfirmedOne() {
+        WorkState st = state(ItemStatus.REPAIRING);
+        WorkState.ItemState s = st.items.get(ITEM);
+        s.intentOverride = "known-defect";
+        s.lastError = ItemWorkflow.lastError(s, ErrorCode.TEST_ASSERTION_FAILED, "expected 1 order but was 2");
+        s.lastError.defectFingerprint = "a1b2c3d4e5f6";
+        store.save(st);
+        RunResult other = outcome("known-defect");
+        other.cases.get(0).message = "gta-known-defect:order.create/s01 (still failing as recorded: 0f0f0f0f0f0f)";
+        runner.then(other);
+
+        Map<String, Object> out = engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(ErrorCode.POLICY_UNCONFIRMED_KNOWN_DEFECT.name(), out.get("code"), out.toString());
+        assertEquals(ItemStatus.REPAIRING, item().status, "an unconfirmed failure is not pinned");
+    }
+
+    @Test
     void shouldRefuseAKnownDefectPinNoHumanConfirmed() {
         store.save(state(ItemStatus.AUTHORING));
         runner.then(outcome("known-defect"));
@@ -725,6 +758,14 @@ class EngineTest {
                     c.message = "JSON path \"$.discount\" expected:<10.0> but was:<0.0>";
                     c.code = ErrorCode.TEST_ASSERTION_FAILED.name();
                     c.sutReached = true;
+                }
+                if ("known-defect".equals(c.outcome)) {
+                    // what gta-junit reports for a pin that still fails as the person confirmed
+                    c.message = "gta-known-defect:" + sc + " (still failing as recorded: "
+                            + com.gta.core.run.FailureClassifier.knownDefectFingerprint(
+                                    "java.lang.AssertionError",
+                                    "JSON path \"$.discount\" expected:<10.0> but was:<0.0>")
+                            + ")";
                 }
                 r.cases.add(c);
             }

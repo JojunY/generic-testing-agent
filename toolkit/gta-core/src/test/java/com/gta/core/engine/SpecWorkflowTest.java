@@ -426,4 +426,24 @@ class SpecWorkflowTest {
                 Files.readString(paths.spec(FLOW)).contains("id=order.create/i01 source=defaulted"),
                 "nobody confirmed i01: " + Files.readString(paths.spec(FLOW)));
     }
+
+    @Test
+    void shouldKeepAVerifiableCitationWhoseTitleSaysQuote() throws Exception {
+        String spec = scripted()
+                .replace("#### Scenario: small order has no discount", "#### Scenario: small quote has no discount")
+                .replace(
+                        "id=order.create/s01 source=observed hint.layer=component",
+                        "id=order.create/s01 source=documented doc=docs/business-rules.md#quotes"
+                                + " quote=\"an order of 10 or more items gets 10 % off\" hint.layer=moon");
+
+        submitFails(spec); // the bad hint.layer is the only issue
+
+        assertEquals(
+                "documented",
+                SpecParser.parse(paths.spec(FLOW))
+                        .scenario(FLOW + "/s01")
+                        .orElseThrow()
+                        .source(),
+                "the citation is verifiable: a word in the title must not downgrade it");
+    }
 }
