@@ -528,6 +528,7 @@
         key.disabled = false;
         key.firstChild.nodeValue = t('replayAgain') + ' ';
         showEvidence();
+        window.dispatchEvent(new Event('scroll')); // the scene grew: the header and the foot fade look again
         return;
       }
       setPen('you');
@@ -886,7 +887,16 @@
         shown = currentScene();
         into = Math.max(0, HEAD - shown.getBoundingClientRect().top);
       }
-      var id = currentScene().id;
+      var now = currentScene();
+      var id = now.id;
+      scenes.forEach(function (scene) { // the foot fade shows while the scene in view goes on below the screen
+        var on = false;
+        if (scene === now && staged()) {
+          var r = scene.getBoundingClientRect();
+          on = r.bottom - parseFloat(window.getComputedStyle(scene).paddingBottom) > window.innerHeight + 8;
+        }
+        scene.classList.toggle('goes-on', on);
+      });
       links.forEach(function (link) { link.classList.toggle('here', link.getAttribute('href') === '#' + id); });
       var line = top.offsetHeight + 1; // just below the header
       var dark = nights.some(function (night) {
@@ -1107,16 +1117,24 @@
      * scene getting the few pixels of room that takes.
      */
     function last(scene, step) {
-      var bottom = 0;
+      var bottom = 0; // how far the step must go on to clear what it would leave under the header, its shadow too
+      var box0 = 0; // and to clear the block itself
       [0.25, 0.5, 0.75].forEach(function (x) {
-        [-2, 2].forEach(function (dy) {
+        [-24, -2, 2].forEach(function (dy) { // -24: a block whose shadow alone crosses the line
           var cut = under(window.innerWidth * x, HEAD + dy + step, scene);
           var row = cut && scene.contains(cut) ? cut.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .role-shape, .ticket, .console') : null;
           if (!row || !scene.contains(row)) return;
           var box = row.getBoundingClientRect();
-          if (box.top - step < HEAD && box.bottom - step > HEAD) bottom = Math.max(bottom, Math.ceil(box.bottom - step - HEAD));
+          var end = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0); // its shadow counts
+          if (box.top - step < HEAD && end - step > HEAD) {
+            bottom = Math.max(bottom, Math.ceil(end - step - HEAD));
+            box0 = Math.max(box0, Math.ceil(box.bottom - step - HEAD));
+          }
         });
       });
+      // never more than a screen in one step: the shadow goes when there is room, the block itself must
+      var most = window.innerHeight - HEAD - step;
+      if (bottom > most) bottom = box0 <= most ? Math.max(box0, most) : 0;
       if (bottom <= 0 || bottom > 200) return step;
       scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + bottom + 'px';
       padded.push(scene);
@@ -1135,13 +1153,14 @@
       // how much further the step may go: the lead's 28 px, and whatever a step shorter than a screen left unused
       var room = 28 + Math.max(0, window.innerHeight - HEAD - 28 - step);
       [0.25, 0.5, 0.75].forEach(function (x) {
-        [-2, 2, 14, 26].forEach(function (dy) {
+        [-24, -2, 2, 14, 26].forEach(function (dy) {
           var hit = under(window.innerWidth * x, line + dy, scene);
           var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .role-shape, .ticket, .console') : null;
           if (!row || !scene.contains(row)) return;
           var box = row.getBoundingClientRect();
           // a headline's underline is drawn below its box (the Chinese em): count it in
-          var bottom = box.bottom + (row.tagName === 'H2' ? 0.3 * parseFloat(window.getComputedStyle(row).fontSize) : 0);
+          var bottom = box.bottom + (row.tagName === 'H2' ? 0.3 * parseFloat(window.getComputedStyle(row).fontSize)
+            : /\b(console|ticket)\b/.test(row.className) ? 28 : 0); // an underline or a shadow counts
           if (box.top < line && bottom > line) {
             if (bottom - line <= 28) extra = Math.max(extra, Math.ceil(bottom - line));
             else cutBottom = Math.max(cutBottom, bottom);

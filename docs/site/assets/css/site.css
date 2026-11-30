@@ -524,16 +524,27 @@ body.stage .ticket:not(:last-child) .ticket-values { margin-top: 10px; }
 body.stage .slot { flex: 1 0 auto; display: flex; align-items: center; justify-content: center; text-align: center; padding: 32px 15%; color: var(--ink-3); background: rgba(22, 19, 15, 0.025); }
 body.stage .roles { flex: 1 0 auto; }
 body.stage .evidence { margin-top: 64px; }
-body.stage .tab-body pre { max-height: calc(100vh - 56px - 28px - 36px - 190px); }
+body.stage .tab-body pre { max-height: calc(100vh - 56px - 28px - 36px - 190px); -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+/* 2: while the scene in view goes on below the screen, its foot dissolves into the scene's own paper or ink (site.js toggles goes-on) */
+body.stage section { --bg: var(--paper); --bg-grain: var(--grain); }
+body.stage section.night { --bg: var(--night); --bg-grain: var(--grain-light); }
+body.stage .covers-scene { --bg: var(--paper-2); }
+body.stage .start-scene { --bg: var(--yellow); }
+body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 72px; background: var(--bg-grain), var(--bg); -webkit-mask-image: linear-gradient(transparent, #000 80%); mask-image: linear-gradient(transparent, #000 80%); pointer-events: none; }
+/* the install command keeps one line: a wider steps column where the screen is tall (768/720 hide the copy pill instead) */
+@media (min-width: 1041px) and (min-height: 821px) {
+  body.stage #start > .wrap { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
+}
 /* a native 1440p screen in a large room: the page fills it */
 @media (min-width: 2200px) and (min-height: 1200px) {
+  body.stage .ns-word { font-size: clamp(72px, 8.4vw, 220px); }
   body.stage { --scale: 1.6; --wrap: min(2200px, 88vw); }
   body.stage h2 { font-size: clamp(52px, 5.6vw, 150px); }
 }
 @media (min-width: 1041px) {
   body.stage .loop { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
   body.stage #covers > .wrap { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); }
-  body.stage .start-scene .steps { grid-column: 1; grid-row: 3; margin-top: 40px; }
+  body.stage .start-scene .steps { grid-column: 1; grid-row: 3; margin-top: 40px; max-width: none; }
   body.stage .start-scene .reads { grid-column: 2; grid-row: 3; align-self: end; grid-template-columns: 1fr 1fr; margin-top: 40px; }
 }
 /* laptops and projectors at 768 or 720 lines */
@@ -577,7 +588,9 @@ body.stage .tab-body pre { max-height: calc(100vh - 56px - 28px - 36px - 190px);
   body.stage .timetable td { padding-top: 2px; padding-bottom: 2px; }
   body.stage .timetable td:first-child { font-size: 19px; }
   body.stage .also { margin-top: 22px; }
-  body.stage .cmd { padding-right: 84px; }
+  body.stage .steps li { grid-template-columns: 46px minmax(0, 1fr); }
+  body.stage .cmd { padding-right: 18px; font-size: 14px; }
+  body.stage .copy { display: none; } /* nobody copies from a projector; the command keeps one line */
   /* the replay starts at the top of its screen: the console gets the room an eyebrow and centring took */
   body.stage #loop > .wrap > .eyebrow { display: none; }
   body.stage #loop { justify-content: flex-start; }
