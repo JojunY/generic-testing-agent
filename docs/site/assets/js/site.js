@@ -138,7 +138,49 @@
       });
     }
 
+    /**
+     * Each column holds its widest state from the start (in ems of its cells, so it follows the type size): a column
+     * that grew mid-replay would narrow the others, re-wrap their rows and move everything below.
+     */
+    function fit() {
+      var line = lines[0];
+      if (!line) return;
+      function widest(cell, fill) {
+        var most = 0;
+        Object.keys(STATES).forEach(function (name) {
+          var probe = el('span', '');
+          probe.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;left:0;top:0';
+          fill(probe, STATES[name]);
+          cell.appendChild(probe);
+          most = Math.max(most, probe.offsetWidth);
+          cell.removeChild(probe);
+        });
+        var look = getComputedStyle(cell); // cells are border-box: the width holds the gutters too
+        var wide = most + parseFloat(look.paddingLeft) + parseFloat(look.paddingRight) + 2;
+        return most ? wide / parseFloat(look.fontSize) + 'em' : null; // not laid out: keep the CSS
+      }
+      function hold(name, width) {
+        if (width) table.style.setProperty(name, width);
+      }
+      hold('--verdict', widest(line.verdict, function (probe, state) {
+        if (state.text) probe.appendChild(el('span', state.look, t(state.text)));
+      }));
+      hold('--who', widest(line.who, function (probe, state) {
+        if (state.locked) {
+          probe.appendChild(token('gtaw'));
+          probe.appendChild(document.createTextNode(t('whoLocked')));
+        }
+        if (state.who) {
+          probe.appendChild(token(state.who));
+          probe.appendChild(document.createTextNode(t({ ai: 'whoAi', gtaw: 'whoGtaw', you: 'whoYou' }[state.who])));
+        }
+      }));
+    }
+
     rows.forEach(function (row, i) { paint(i); });
+    fit();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+    window.addEventListener('resize', fit); // the gutters change with the width
     return { paint: paint, claim: claim };
   }
 
@@ -734,6 +776,7 @@
       function more() { pre.classList.toggle('more', pre.scrollTop + pre.clientHeight < pre.scrollHeight - 2); }
       more();
       pre.addEventListener('scroll', more, { passive: true });
+      if (window.ResizeObserver) new ResizeObserver(more).observe(pre); // stage mode and the window change what is below
     }
     tabs.forEach(function (tab, index) {
       var button = el('button', 'tab', t(tab[0]));
@@ -1100,6 +1143,7 @@
         var lift = stops[f].top - lead;
         if (end - lift <= height && lift - rest <= height * 0.6) {
           lift = clear(scene, lift); // and nothing of what is above shows as a sliver under the header
+          lift = Math.max(lift, end - height); // a shorter step still ends the scene on this screen
           var room = lift - rest;
           if (room > 0) {
             scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + room + 'px';
@@ -1111,7 +1155,10 @@
       for (var n = 0; n < stops.length; n++) { // otherwise the first block not seen whole
         if (stops[n].bottom > height + 8) {
           var up = stops[n].top - lead;
-          return window.scrollBy({ top: rest > up && rest - up <= 28 ? last(scene, rest) : clear(scene, up), behavior: smooth }); // no 9 px tail
+          var to = rest > up && rest - up <= 28 ? last(scene, rest) : clear(scene, up); // no 9 px tail
+          var over = end - to - window.innerHeight; // what would still hang below a screen that no longer fades
+          if (over > 0 && over <= 8) to += over; // counted as fitting, so it must be on it
+          return window.scrollBy({ top: to, behavior: smooth });
         }
       }
       // otherwise a plain step: never past what was not on screen, never cutting a block that crosses the bottom edge
@@ -1134,6 +1181,12 @@
       var box = row.getBoundingClientRect();
       var top = box.top;
       var bottom = box.bottom;
+      if (/^H[1-3]$/.test(row.tagName)) { // a grid may stretch a headline's box: its lines are what can be cut
+        var range = document.createRange();
+        range.selectNodeContents(row);
+        var lines = Array.prototype.filter.call(range.getClientRects(), function (r) { return r.height > 0; });
+        if (lines.length) bottom = Math.min(bottom, Math.max.apply(null, lines.map(function (r) { return r.bottom; })));
+      }
       all('.stamp, .chip', row).forEach(function (stamp) {
         var r = stamp.getBoundingClientRect();
         top = Math.min(top, r.top);
@@ -1152,6 +1205,7 @@
     function last(scene, step) {
       var bottom = 0; // how far the step must go on to clear what it would leave under the header, its shadow too
       var box0 = 0; // and to clear the block itself
+      var heading = false; // a headline cut in half is worse than a long step
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2].forEach(function (dy) { // -24: a block whose shadow alone crosses the line
           var cut = under(window.innerWidth * x, HEAD + dy + step, scene);
@@ -1162,13 +1216,14 @@
           if (box.top - step < HEAD && end - step > HEAD) {
             bottom = Math.max(bottom, Math.ceil(end - step - HEAD));
             box0 = Math.max(box0, Math.ceil(box.bottom - step - HEAD));
+            heading = heading || /^H[1-3]$/.test(row.tagName);
           }
         });
       });
       // never more than a screen in one step: the shadow goes when there is room, the block itself must
       var most = window.innerHeight - HEAD - step;
       if (bottom > most) bottom = box0 <= most ? Math.max(box0, most) : 0;
-      if (bottom <= 0 || bottom > 200) return step;
+      if (bottom <= 0 || (bottom > 200 && !heading)) return step;
       scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + bottom + 'px';
       padded.push(scene);
       return step + bottom;
@@ -1207,11 +1262,32 @@
         var up = short && short <= 40 ? -short : 0;
         var on = cutBottom && cutBottom - line <= most ? Math.ceil(cutBottom - line) : extra; // a whole block over a tail
         if (up && (!on || -up <= on)) return step + up;
-        return step + on;
+        var to = step + on;
+        for (var n = 0; n < 3; n++) { // going on past one block must not leave another's tail under the header
+          var tail = sliver(scene, HEAD + to);
+          if (!tail || to + tail - step > most) break;
+          to += tail;
+        }
+        return to;
       }
       if (short && step - short >= 60) return step - short;
       if (cutBottom && cutBottom - line <= room) return step + Math.ceil(cutBottom - line); // or goes past it whole
       return step + extra;
+    }
+    /** The tail of a block that a line leaves just under the header (up to 40 px, its shadow too), or 0. */
+    function sliver(scene, line) {
+      var most = 0;
+      [0.25, 0.5, 0.75].forEach(function (x) {
+        [-24, -2, 2].forEach(function (dy) {
+          var hit = under(window.innerWidth * x, line + dy, scene);
+          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console, .sheet-top') : null;
+          if (!row || !scene.contains(row)) return;
+          var box = extent(row);
+          var bottom = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0);
+          if (box.top < line && bottom - line > 0 && bottom - line <= 40) most = Math.max(most, Math.ceil(bottom - line));
+        });
+      });
+      return most;
     }
     /** Back: to the top of the scene when part of it was stepped through, otherwise the scene before. */
     function back() {
@@ -1225,7 +1301,8 @@
       help.hidden = !show;
       if (show) {
         opener = document.activeElement;
-        $('help-close').focus();
+        help.firstElementChild.scrollTop = 0; // the card opens at its title, wherever it was left
+        $('help-close').focus({ preventScroll: true });
       } else if (opener && opener.focus) {
         opener.focus({ preventScroll: true });
         opener = null;
@@ -1259,6 +1336,9 @@
           $('help-close').focus();
         } else if (event.key !== 'Enter' && event.key !== ' ') {
           event.preventDefault();
+          var card = help.firstElementChild; // a card taller than a small screen scrolls by keyboard too
+          var by = { ArrowDown: 40, ArrowUp: -40, PageDown: card.clientHeight * 0.9, PageUp: -card.clientHeight * 0.9, End: card.scrollHeight, Home: -card.scrollHeight }[event.key];
+          if (by) card.scrollTop += by;
         }
         return;
       }
