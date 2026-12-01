@@ -537,6 +537,8 @@ body.stage section.night { --bg: var(--night); --bg-grain: var(--grain-light); }
 body.stage .covers-scene { --bg: var(--paper-2); }
 body.stage .start-scene { --bg: var(--yellow); }
 body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; height: 48px; background: var(--bg-grain), var(--bg); -webkit-mask-image: linear-gradient(transparent, #000 80%); mask-image: linear-gradient(transparent, #000 80%); pointer-events: none; }
+/* at 1080 and taller the evidence card starts below the replay's end screen, not as a line along its foot */
+@media (min-height: 821px) { body.stage .evidence { margin-top: 88px; } }
 /* the install command keeps one line: a wider steps column where the screen is tall (768/720 hide the copy pill instead) */
 @media (min-width: 1041px) and (min-height: 821px) {
   body.stage #start > .wrap { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); }
@@ -544,6 +546,10 @@ body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right
 /* a native 1440p screen in a large room: the page fills it */
 @media (min-width: 2200px) and (min-height: 1200px) {
   body.stage .ns-word { font-size: clamp(72px, 8.4vw, 220px); }
+  /* the title stays the largest type on a large-room screen, in both languages */
+  body.stage h1 { font-size: clamp(56px, 6.4vw, 168px); }
+  body.stage:lang(zh-CN) h1 { font-size: clamp(48px, 5.4vw, 140px); }
+  body.stage:lang(zh-CN) h2 { font-size: clamp(48px, 5vw, 128px); }
   body.stage { --scale: 1.6; --wrap: min(2200px, 88vw); }
   body.stage h2 { font-size: clamp(52px, 5.6vw, 150px); }
 }
