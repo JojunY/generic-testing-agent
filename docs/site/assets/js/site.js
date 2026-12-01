@@ -175,6 +175,19 @@
           probe.appendChild(document.createTextNode(t({ ai: 'whoAi', gtaw: 'whoGtaw', you: 'whoYou' }[state.who])));
         }
       }));
+      // on a phone each row is a small grid: the verdict line keeps the height of its tallest state
+      if (window.getComputedStyle(line.tr).display !== 'grid') return table.style.removeProperty('--verdict-h');
+      var tall = 0;
+      Object.keys(STATES).forEach(function (name) {
+        if (!STATES[name].text) return;
+        var probe = el('div', '');
+        probe.style.cssText = 'position:absolute;visibility:hidden;left:0;top:0;width:' + line.verdict.clientWidth + 'px';
+        probe.appendChild(el('span', STATES[name].look, t(STATES[name].text)));
+        line.verdict.appendChild(probe);
+        tall = Math.max(tall, probe.offsetHeight);
+        line.verdict.removeChild(probe);
+      });
+      if (tall) table.style.setProperty('--verdict-h', tall + 'px');
     }
 
     rows.forEach(function (row, i) { paint(i); });
@@ -815,17 +828,22 @@
     /** Types over the first locked value of the first ticket, the way a model would, and lets gtaw refuse it. */
     function refuse() {
       var punch = tickets.querySelector('.punch');
-      refused = true;
+      refused = Date.now();
       if (!punch) return false;
       var value = punch.value;
       punch.value = value.slice(0, -1) + (value.slice(-1) === '0' ? '1' : '0');
       punch.dispatchEvent(new Event('input'));
+      later(800, function () { punch.dispatchEvent(new Event('blur')); }); // gtaw puts it back (at once with reduced motion)
       return true;
     }
     log.setAttribute('data-empty', t('logEmpty'));
     replay = {
       aim: aim,
       canRefuse: function () { return !refused && !!tickets.querySelector('.punch'); },
+      refusing: function () { // a second to be read, longer until it prints (never past two seconds, whatever the field did)
+        var since = Date.now() - refused;
+        return !!refused && (since < 1000 || (since < 2000 && !tickets.querySelector('.ticket-refused')));
+      },
       refuse: refuse,
       firstTicket: function () { return tickets.querySelector('.ticket'); },
       canReply: function () { return !playing && next < beats.length; },
@@ -1120,6 +1138,10 @@
       }
       if (id === 'loop' && replay) {
         if (replay.playing()) return undefined;
+        if (replay.refusing()) { // the refusal is the beat: it prints, and is read, before the run goes on
+          presses--; // a press it drops does not call off bringing the refusal up
+          return undefined;
+        }
         if (replay.canReply() && replay.canRefuse()) { // once a ticket is printed, try to change it before going on
           show(replay.firstTicket());
           var at = presses;
