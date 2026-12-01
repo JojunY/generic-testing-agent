@@ -434,6 +434,7 @@
     var lock = {};
     var scenarios = {};
     var refused = false; // the presentation has tried to change a locked value in this run
+    var printed = 0; // when gtaw's refusal of it printed
 
     RUN.events.forEach(function (event) {
       if (event.actor === 'you') beats.push({ reply: event.did, events: [] });
@@ -652,6 +653,7 @@
       timers = [];
       next = 0;
       refused = false;
+      printed = 0;
       log.textContent = '';
       all('.ticket', tickets).forEach(function (ticket) { tickets.removeChild(ticket); });
       $('ticket-slot').hidden = false;
@@ -822,6 +824,7 @@
 
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      if (replay && replay.refusing()) return; // the refusal beat holds for a click or Enter too
       reply(input.value.trim());
     });
     $('run-meta').textContent = t('runMeta', RUN.meta);
@@ -833,7 +836,10 @@
       var value = punch.value;
       punch.value = value.slice(0, -1) + (value.slice(-1) === '0' ? '1' : '0');
       punch.dispatchEvent(new Event('input'));
-      later(800, function () { punch.dispatchEvent(new Event('blur')); }); // gtaw puts it back (at once with reduced motion)
+      later(800, function () { // gtaw puts it back (at once with reduced motion)
+        punch.dispatchEvent(new Event('blur'));
+        printed = Date.now();
+      });
       return true;
     }
     log.setAttribute('data-empty', t('logEmpty'));
@@ -841,8 +847,9 @@
       aim: aim,
       canRefuse: function () { return !refused && !!tickets.querySelector('.punch'); },
       refusing: function () { // a second to be read, longer until it prints (never past two seconds, whatever the field did)
-        var since = Date.now() - refused;
-        return !!refused && (since < 1000 || (since < 2000 && !tickets.querySelector('.ticket-refused')));
+        if (!refused) return false;
+        if (!printed) return Date.now() - refused < 2000;
+        return Date.now() - printed < (reduced ? 400 : 1000); // read from when it prints
       },
       refuse: refuse,
       firstTicket: function () { return tickets.querySelector('.ticket'); },
@@ -1143,12 +1150,13 @@
           return undefined;
         }
         if (replay.canReply() && replay.canRefuse()) { // once a ticket is printed, try to change it before going on
-          show(replay.firstTicket());
+          if (!reduced) show(replay.firstTicket()); // with reduced motion the one scroll below does it, within a screen
           var at = presses;
-          window.setTimeout(function () { // gtaw's refusal prints under the ticket: bring it up too, unless they went on
+          var tried = replay.refuse();
+          later(900, function () { // gtaw's refusal prints under the ticket: bring it up too, unless they went on
             if (presses === at) show(replay.firstTicket());
-          }, 900);
-          return replay.refuse();
+          }); // set after the refusal's own timer, so with reduced motion it runs right after the refusal prints
+          return tried;
         }
         if (replay.canReply()) {
           show($('console'));
@@ -1184,14 +1192,14 @@
           lift = clear(scene, lift); // and nothing of what is above shows as a sliver under the header
           if (lift < whole && end - lift > height && end - whole <= height && whole - lift <= 28) lift = whole; // keep the tail
           // a step the clearing shortened no longer ends the scene: the rest of it instead, a headline it cuts going whole
-          if (end - lift > height) return window.scrollBy({ top: last(scene, rest), behavior: smooth });
+          if (end - lift > height) return within(scene, last(scene, rest));
           lift = Math.min(lift, window.innerHeight - HEAD); // never more than a screen: a shadow goes only when there is room
           var room = lift - rest;
           if (room > 0) {
             scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + room + 'px';
             padded.push(scene);
           }
-          return window.scrollBy({ top: lift, behavior: smooth });
+          return within(scene, lift);
         }
       }
       for (var n = 0; n < stops.length; n++) { // otherwise the first block not seen whole
@@ -1200,7 +1208,7 @@
           var to = rest > up && rest - up <= 28 ? last(scene, rest) : clear(scene, up); // no 9 px tail
           var over = end - to - window.innerHeight; // what would still hang below a screen that no longer fades
           if (over > 0 && over <= 8) to += over; // counted as fitting, so it must be on it
-          return window.scrollBy({ top: to, behavior: smooth });
+          return within(scene, to);
         }
       }
       // otherwise a plain step: never past what was not on screen, never cutting a block that crosses the bottom edge
@@ -1216,7 +1224,16 @@
       // a tail of up to 28 px goes with this step: the lead keeps that much room under the header, so nothing is lost
       var step = rest <= reach + 28 ? rest : Math.min(reach, rest - 120); // and leave the last step something to show
       if (step < 80) step = Math.min(reach, rest); // what is left is short: take it now, never creep
-      return window.scrollBy({ top: step === rest ? last(scene, step) : clear(scene, step), behavior: smooth });
+      return within(scene, step === rest ? last(scene, step) : clear(scene, step));
+    }
+    /** A step inside a scene: its bottom never comes above the screen's, where the next scene would show as a strip. */
+    function within(scene, to) {
+      var short = window.innerHeight - (scene.getBoundingClientRect().bottom - to);
+      if (short > 0) {
+        scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + short + 'px';
+        padded.push(scene);
+      }
+      return window.scrollBy({ top: to, behavior: smooth });
     }
     /** A block's top and bottom as painted: a rotated stamp or a chip in it can reach past its box. */
     function extent(row) {
@@ -1313,7 +1330,12 @@
         return to;
       }
       if (short && step - short >= 60) return step - short;
-      if (cutBottom && cutBottom - line <= room) return step + Math.ceil(cutBottom - line); // or goes past it whole
+      if (cutBottom && cutBottom - line <= room) { // or goes past it whole
+        var past = step + Math.ceil(cutBottom - line);
+        var tail = sliver(scene, HEAD + past); // and leaves nothing else, in another column, cut under the header
+        if (!tail) return past;
+        if (past + tail - step <= room && !sliver(scene, HEAD + past + tail)) return past + tail;
+      }
       return step + extra;
     }
     /** The tail of a block that a line leaves just under the header (up to 40 px, its shadow too), or 0. */
