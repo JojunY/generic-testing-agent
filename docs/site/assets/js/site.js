@@ -1135,8 +1135,14 @@
       var reach = height - lead; // the longest step that skips nothing: the bottom of the screen comes up to the lead
       var rest = end - height;
       // the blocks on screen that are worth a step to bring up
-      var stops = all('[data-stop]', scene).map(function (stop) { return stop.offsetParent ? stop.getBoundingClientRect() : null; })
-        .filter(function (r) { return r && r.top >= lead + 120 && r.top <= height; });
+      var stops = all('[data-stop]', scene).map(function (stop) {
+        if (!stop.offsetParent) return null;
+        var r = stop.getBoundingClientRect();
+        // one below the screen counts too when all before it has been seen: only empty space lies between
+        var before = stop.previousElementSibling;
+        if (r.top > height && !(before && before.getBoundingClientRect().bottom <= height)) return null;
+        return r;
+      }).filter(function (r) { return r && r.top >= lead + 120; });
       // the first of them from which the rest of the scene fits on one screen goes to the top, and the scene gets the
       // room it lacks below, so the last stop reads as a slide instead of slicing a heading at the top of the screen
       for (var f = 0; f < stops.length; f++) {
@@ -1144,6 +1150,7 @@
         if (end - lift <= height && lift - rest <= height * 0.6) {
           lift = clear(scene, lift); // and nothing of what is above shows as a sliver under the header
           lift = Math.max(lift, end - height); // a shorter step still ends the scene on this screen
+          lift = Math.min(lift, window.innerHeight - HEAD); // never more than a screen: a shadow goes only when there is room
           var room = lift - rest;
           if (room > 0) {
             scene.style.paddingBottom = parseFloat(window.getComputedStyle(scene).paddingBottom) + room + 'px';
