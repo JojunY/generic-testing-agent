@@ -773,7 +773,10 @@
       });
       var hit = pre.querySelector('.hit');
       if (hit) pre.scrollTop = hit.offsetTop - pre.offsetTop - 120;
-      function more() { pre.classList.toggle('more', pre.scrollTop + pre.clientHeight < pre.scrollHeight - 2); }
+      function more() {
+        pre.classList.toggle('more', pre.scrollTop + pre.clientHeight < pre.scrollHeight - 2);
+        pre.classList.toggle('wide', pre.scrollLeft + pre.clientWidth < pre.scrollWidth - 2);
+      }
       more();
       pre.addEventListener('scroll', more, { passive: true });
       if (window.ResizeObserver) new ResizeObserver(more).observe(pre); // stage mode and the window change what is below
@@ -1151,8 +1154,13 @@
       // room it lacks below, so the last stop reads as a slide instead of slicing a heading at the top of the screen
       for (var f = 0; f < stops.length; f++) {
         var lift = stops[f].top - lead;
+        // a tail the lead's 28 px can take goes with this stop: no near-empty step after it
+        var over = end - lift - height;
+        if (over > 0 && over <= 28 && !sliver(scene, HEAD + lift + over)) lift += over;
         if (end - lift <= height && lift - rest <= height * 0.6) {
+          var whole = lift;
           lift = clear(scene, lift); // and nothing of what is above shows as a sliver under the header
+          if (lift < whole && end - lift > height && end - whole <= height && whole - lift <= 28) lift = whole; // keep the tail
           // a step the clearing shortened no longer ends the scene: the rest of it instead, a headline it cuts going whole
           if (end - lift > height) return window.scrollBy({ top: last(scene, rest), behavior: smooth });
           lift = Math.min(lift, window.innerHeight - HEAD); // never more than a screen: a shadow goes only when there is room

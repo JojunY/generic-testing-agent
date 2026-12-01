@@ -381,7 +381,7 @@ body.stage .ledger-mini { margin-bottom: 6px; } /* the last tilted stamp keeps c
 .ticket-label { margin-top: 12px; margin-bottom: 4px; font: 500 calc(11px * var(--scale)) / 1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); }
 .ticket-when { margin-top: 0; margin-bottom: 0; font-size: calc(15px * var(--scale)); line-height: 1.4; text-wrap: pretty; }
 .ticket-values { display: flex; flex-wrap: wrap; gap: 8px; }
-.punch { width: auto; min-width: 3ch; max-width: 100%; height: 36px; padding: 0 10px; text-align: center; color: var(--paper); font: 500 16px/36px var(--mono); letter-spacing: 0.04em; background: var(--ink); border: 0; border-radius: 5px; }
+.punch { width: auto; min-width: 3ch; max-width: 100%; height: calc(36px * var(--scale)); padding: 0 calc(10px * var(--scale)); text-align: center; color: var(--paper); font: 500 calc(16px * var(--scale)) / calc(36px * var(--scale)) var(--mono); letter-spacing: 0.04em; background: var(--ink); border: 0; border-radius: 5px; }
 .punch:focus-visible { outline-color: var(--red); }
 .punch.back { animation: shake 0.36s; }
 .ticket-try { margin-top: 10px; margin-bottom: 0; font-size: calc(13.5px * var(--scale)); color: var(--ink-3); }
@@ -410,8 +410,9 @@ body.stage .ledger-mini { margin-bottom: 6px; } /* the last tilted stamp keeps c
 .timetable th { padding: 12px 18px 10px 0; text-align: left; font: 500 calc(11px * var(--scale)) / 1.2 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-3); white-space: nowrap; }
 .timetable td { padding: 9px 18px 9px 0; border-top: 1px solid var(--rule); white-space: nowrap; transition: background 0.2s; }
 .timetable tbody tr { counter-increment: flow; }
-.timetable td:first-child { font: 400 calc(22px * var(--scale)) / 1.25 var(--serif); letter-spacing: -0.01em; padding-left: 4px; }
-.timetable td:first-child::before { content: counter(flow, decimal-leading-zero); display: inline-block; width: 4.200em; font: 500 calc(11.5px * var(--scale)) / 1 var(--mono); letter-spacing: 0.08em; color: var(--ink-3); vertical-align: 0.5em; }
+.timetable { --num: calc(4.2 * 11.5px * var(--scale)); } /* the row number's column: a wrapped name hangs under its first word */
+.timetable td:first-child { font: 400 calc(22px * var(--scale)) / 1.25 var(--serif); letter-spacing: -0.01em; padding-left: calc(4px + var(--num)); text-indent: calc(-1 * var(--num)); }
+.timetable td:first-child::before { content: counter(flow, decimal-leading-zero); display: inline-block; width: var(--num); text-indent: 0; font: 500 calc(11.5px * var(--scale)) / 1 var(--mono); letter-spacing: 0.08em; color: var(--ink-3); vertical-align: 0.5em; }
 .timetable td:nth-child(2) { font: 400 calc(14px * var(--scale)) / 1.2 var(--mono); color: var(--ink-2); }
 .timetable td:nth-child(3) { font: 600 calc(11.5px * var(--scale)) / 1.2 var(--sans); letter-spacing: 0.09em; text-transform: uppercase; color: var(--ink-3); }
 .timetable td:nth-child(4) { font: 500 calc(14px * var(--scale)) / 1.2 var(--mono); color: var(--blue); }
@@ -508,6 +509,7 @@ body.stage .cmd { padding-right: calc(76px * var(--scale) + 16px); white-space: 
 body.stage .steps li > div { container-type: inline-size; }
 body.stage .cmd { font-size: min(calc(15.5px * var(--scale)), calc((100cqi - 76px * var(--scale) - 40px) / 29.6)); }
 body.stage .timetable-wrap { margin-top: 44px; }
+.steps .cmd:not([data-copy]) { width: fit-content; min-width: min(240px, 100%); }
 @media (min-height: 821px) {
   body.stage .ns-word { font-size: clamp(72px, 8.4vw, 150px); }
   body.stage .noservice { margin-top: 20px; }
@@ -544,6 +546,8 @@ body.stage .slot { flex: 1 0 auto; display: flex; align-items: center; justify-c
 body.stage .roles { flex: 1 0 auto; }
 body.stage .evidence { margin-top: 64px; }
 body.stage .tab-body pre { max-height: calc(100vh - 56px - 28px - 36px - 190px); }
+body.stage .tab-body pre.wide { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
+body.stage .tab-body pre.wide.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-composite: intersect; }
 body.stage .tab-body pre.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
 /* 2: while the scene in view goes on below the screen, its foot dissolves into the scene's own paper or ink (site.js toggles goes-on) */
 body.stage section { --bg: var(--paper); --bg-grain: var(--grain); }
@@ -761,7 +765,7 @@ body.stage .help-card { width: min(600px, 100%); }
   .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 0; border-top: 1px solid var(--rule); }
   .timetable td { padding: 0; border: 0; white-space: normal; }
   .timetable td:first-child { grid-column: 1 / -1; }
-  .timetable td:first-child::before { width: 2.800em; }
+  .timetable { --num: calc(2.8 * 11.5px * var(--scale)); }
   .timetable td:nth-child(2) { overflow-wrap: anywhere; }
   .timetable td:nth-child(3) { text-align: right; }
   .timetable td:nth-child(4) { grid-column: 1 / -1; }
@@ -796,4 +800,19 @@ body.stage .help-card { width: min(600px, 100%); }
   .timetable-wrap, .ledger-wrap { overflow: visible; }
   .timetable td, .ledger td { white-space: normal; }
   section { padding: 24px 0; break-inside: auto; }
+}
+
+/* a portrait screen: the roles keep their own height and the scene centres them, as the closing slide does */
+@media (orientation: portrait) and (min-height: 1200px) {
+  body.stage .roles { flex: 0 0 auto; }
+  body.stage .roles-scene, body.stage .start-scene { justify-content: center; }
+}
+/* a 720 screen: the covers index, its chips and what is not covered come up in one stop */
+@media (max-height: 760px) {
+  body.stage .also { margin-top: 20px; }
+  body.stage .chips-list li { padding: 4px 13px; }
+}
+@media (min-height: 821px) and (max-height: 1079px) {
+  body.stage .timetable td { padding-top: 2px; padding-bottom: 2px; }
+  body.stage .also { margin-top: 20px; }
 }
