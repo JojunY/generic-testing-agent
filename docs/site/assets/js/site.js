@@ -1039,7 +1039,7 @@
       resizing = true;
       window.clearTimeout(settle);
       settle = window.setTimeout(function () {
-        if (staged() && !fits()) stage(); // too small now (no button, no HUD there): back to the page
+        if (staged() && !fits()) stage(shown || undefined); // too small now (no button, no HUD there): back to the page
         if (staged() && shown) { // the same scene, and the same place in it as far as it still goes
           shown.scrollIntoView({ behavior: 'instant', block: 'start' }); // not smooth: the next line measures from here
           var further = Math.min(into, Math.max(0, shown.getBoundingClientRect().bottom - window.innerHeight + FADE)); // a step may end the fade's height further
@@ -1100,7 +1100,11 @@
      * taller than the screen; otherwise the next scene.
      */
     var presses = 0; // steps taken: a delayed scroll stands down once the presenter has moved on
+    var moved = 0; // when the page last scrolled
+    window.addEventListener('scroll', function () { moved = Date.now(); }, { passive: true });
     function advance() {
+      // a press while a smooth step is still moving is dropped: it would measure the scene mid-way and pad it twice
+      if (smooth === 'smooth' && Date.now() - moved < 90) return undefined;
       presses++;
       var scene = currentScene();
       var id = scene.id;
@@ -1149,7 +1153,8 @@
         var lift = stops[f].top - lead;
         if (end - lift <= height && lift - rest <= height * 0.6) {
           lift = clear(scene, lift); // and nothing of what is above shows as a sliver under the header
-          lift = Math.max(lift, end - height); // a shorter step still ends the scene on this screen
+          // a step the clearing shortened no longer ends the scene: the rest of it instead, a headline it cuts going whole
+          if (end - lift > height) return window.scrollBy({ top: last(scene, rest), behavior: smooth });
           lift = Math.min(lift, window.innerHeight - HEAD); // never more than a screen: a shadow goes only when there is room
           var room = lift - rest;
           if (room > 0) {
@@ -1308,8 +1313,12 @@
       help.hidden = !show;
       if (show) {
         opener = document.activeElement;
-        help.firstElementChild.scrollTop = 0; // the card opens at its title, wherever it was left
-        $('help-close').focus({ preventScroll: true });
+        var card = help.firstElementChild;
+        card.scrollTop = 0; // the card opens at its title, wherever it was left
+        var close = $('help-close');
+        // focus goes where it can be seen: Close when the card shows it, else the card itself (Tab then brings Close up)
+        var seen = close.getBoundingClientRect().bottom <= card.getBoundingClientRect().bottom;
+        (seen ? close : card).focus({ preventScroll: true });
       } else if (opener && opener.focus) {
         opener.focus({ preventScroll: true });
         opener = null;
@@ -1341,6 +1350,7 @@
         else if (event.key === 'Tab') {
           event.preventDefault();
           $('help-close').focus();
+          $('help-close').scrollIntoView({ block: 'nearest' });
         } else if (event.key !== 'Enter' && event.key !== ' ') {
           event.preventDefault();
           var card = help.firstElementChild; // a card taller than a small screen scrolls by keyboard too

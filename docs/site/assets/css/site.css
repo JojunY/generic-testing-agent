@@ -294,7 +294,7 @@ body.stage .ledger-mini { margin-bottom: 6px; } /* the last tilted stamp keeps c
 
 /* 02 the roles: three inks, three panels */
 .roles-scene { padding-bottom: 0; }
-.roles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 64px; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
+.roles { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, calc(var(--wrap) / 3)) minmax(0, 1fr); margin-top: 64px; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); }
 .role { padding: clamp(32px, 4vw, 60px) clamp(22px, 3.2vw, 52px) clamp(40px, 5vw, 72px); background: var(--grain), var(--pink); border-left: 1.5px solid var(--ink); }
 .role:first-child { border-left: 0; padding-left: max(var(--pad), calc((100vw - var(--wrap)) / 2 + var(--pad))); }
 .role:last-child { padding-right: max(var(--pad), calc((100vw - var(--wrap)) / 2 + var(--pad))); }
@@ -688,6 +688,7 @@ body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right
 .help-title { margin: 0 0 16px; font: 400 calc(34px * var(--scale)) / 1 var(--serif); letter-spacing: -0.02em; }
 .help dl { display: grid; grid-template-columns: auto 1fr; gap: 10px 18px; margin: 0 0 22px; font-size: 15px; color: var(--ink-2); }
 body.stage .help dl { font-size: 17px; }
+.help-card:focus { outline: none; } /* the dialog itself takes focus only where its Close is below the fold */
 body.stage .help-card { width: min(600px, 100%); }
 .help dt { white-space: nowrap; }
 .help dd { margin: 0; }
@@ -719,7 +720,7 @@ body.stage .help-card { width: min(600px, 100%); }
   .ledger:not(.ledger-mini) tr[data-state="blank"] { opacity: 0; }
   .ledger:not(.ledger-mini) .c-scn { grid-column: 1; white-space: normal; overflow-wrap: break-word; }
   .ledger:not(.ledger-mini) .c-kind { grid-column: 2; grid-row: 1; text-align: right; }
-  .ledger:not(.ledger-mini) .c-verdict { grid-column: 1; grid-row: 2; }
+  .ledger:not(.ledger-mini) .c-verdict { grid-column: 1; grid-row: 2; min-height: 27px; } /* a stamp or a line of text: the row keeps one height */
   .ledger:not(.ledger-mini) .c-who { grid-column: 2; grid-row: 2; text-align: right; align-self: center; }
   .ledger:not(.ledger-mini) .c-lock { grid-column: 1 / -1; }
   .ledger:not(.ledger-mini) .c-lock:not(.has) { display: none; }
@@ -786,6 +787,8 @@ body.stage .help-card { width: min(600px, 100%); }
   .reveal, .kw > span { opacity: 1; transform: none; }
   .strip .stamp { opacity: 1; animation: none; }
   .shape-ring path { stroke-dashoffset: 0; animation: none; }
+  .shape-blob, .shape-square { background: #fff !important; border: 1.5px solid #000; }
+  .shape-blob::after, .shape-square::after { border-color: #000 !important; }
   .ns-word::after { transform: none; }
   .art { display: none; }
   .standing, .lane, .role, .ticket, .reads li, .steps li, pre, tr, .foot { break-inside: avoid; }
