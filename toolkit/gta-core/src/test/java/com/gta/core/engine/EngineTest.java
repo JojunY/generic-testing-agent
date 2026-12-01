@@ -563,6 +563,25 @@ class EngineTest {
     }
 
     @Test
+    void shouldGoOnToTheNextPrFlowAfterAnExplainOnlyOne() throws Exception {
+        nextOnApproved("websocket");
+        Files.writeString(
+                paths.spec("order.cancel"),
+                SpecTestData.CREATE_ORDER.replace("flowId=order.create", "flowId=order.cancel"));
+        WorkState st = store.load();
+        st.mode = "pr";
+        st.queue = new ArrayList<>(List.of("order.cancel"));
+        store.save(st);
+        EngineContext ctx = new EngineContext(root, runner);
+        ctx.registry.capability("websocket").since = "P5";
+
+        Map<String, Object> out = new Engine(ctx).next(null, null, null, false);
+
+        assertFalse(String.valueOf(out).contains("explain-only"), "the spec is the documentation: " + out);
+        assertEquals("order.cancel", store.load().activeFlow, "the PR's next flow is worked on: " + out);
+    }
+
+    @Test
     void shouldRefuseToGuessTheCapabilityOfAFlowThatIsNotInTheCode() {
         GtaException e =
                 assertThrows(GtaException.class, () -> engine().next(null, "billing.recalculate", null, false));
@@ -612,6 +631,29 @@ class EngineTest {
                         new com.gta.core.profile.ServiceProfile(),
                         store.loadPlan());
         assertEquals("author", d.node().get("node"), "the item is briefed after the human agreed");
+    }
+
+    @Test
+    void shouldShareTheDevelopersTestClassForEveryItemWrittenIntoIt() throws Exception {
+        PlanItem first = store.planItem(ITEM);
+        PlanItem second = Json.MAPPER.convertValue(first, PlanItem.class);
+        second.id = "order.create/s02#component-01";
+        second.ref = "order.create/s02";
+        store.savePlan(List.of(first, second));
+        WorkState st = state(ItemStatus.PENDING);
+        WorkState.ItemState other = new WorkState.ItemState();
+        other.id = second.id;
+        other.status = ItemStatus.PENDING;
+        st.items.put(second.id, other);
+        dispatchWithDeveloperTest(st);
+        store.save(st);
+
+        engine().answer("A");
+
+        // once gta's first test is in, the class carries @Tag("gta") and no longer looks like the developer's
+        assertTrue(
+                store.load().items.get(second.id).sharesDeveloperFile,
+                "the developer's uncommitted edits are never committed with a later item");
     }
 
     @Test

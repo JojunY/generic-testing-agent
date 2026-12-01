@@ -60,6 +60,16 @@ class GitTest {
     }
 
     @Test
+    void shouldRefuseASubfolderOfTheRepository() throws Exception {
+        Path module = Files.createDirectories(root.resolve("services/order"));
+
+        GtaException e = assertThrows(GtaException.class, () -> new Git(module).requireRepo());
+
+        assertEquals(ErrorCode.ENV_NOT_A_GIT_REPO, e.code(), "git reads some paths from the top, gta from its root");
+        new Git(root).requireRepo();
+    }
+
+    @Test
     void shouldFailClosedWhenHeadCannotBeRead(@TempDir Path notARepo) {
         assertThrows(GtaException.class, () -> new Git(notARepo).head());
     }
