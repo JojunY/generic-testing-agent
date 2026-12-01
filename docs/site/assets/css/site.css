@@ -835,3 +835,38 @@ body.stage .help-card { width: min(600px, 100%); }
   body.stage { --scale: 1.1; }
   body.stage h2 { font-size: min(clamp(48px, 7vw, 112px), 9.6vh); }
 }
+/* a 1440x900 laptop or a 1280x1024 screen: the problem, the roles, the ledger and safety each fit one slide */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage:lang(en) #problem h2 { font-size: min(4.6vw, 9.6vh); white-space: nowrap; }
+  body.stage:lang(en) #problem > .wrap { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+  body.stage:lang(en) #problem .lede { max-width: 64ch; }
+  body.stage .lane { padding: 20px 26px 16px; }
+  body.stage .lane .lane-end { margin-top: 14px; }
+  body.stage .roles { margin-top: 24px; }
+  body.stage .role { padding-top: 18px; padding-bottom: 20px; }
+  body.stage .role-shape { height: 64px; }
+  body.stage .shape-blob { width: 52px; height: 52px; } body.stage .shape-square { width: 48px; height: 48px; } body.stage .shape-ring { width: 56px; height: 56px; }
+  body.stage .lane .tag { margin-top: 4px; }
+  body.stage .role-verb { font-size: min(6.3vw, 9.6vh); }
+  body.stage .role-sub { margin-bottom: 10px; padding-bottom: 10px; }
+  body.stage .role li { padding-top: 1px; padding-bottom: 1px; }
+  body.stage #ledger > .wrap > .eyebrow { margin-bottom: 12px; }
+  body.stage .ns-word { font-size: min(8.4vw, 11vh); }
+  body.stage .standing { margin-top: 18px; padding-top: 20px; padding-bottom: 20px; }
+  body.stage #start .reads { margin-top: clamp(32px, calc(100vh - 868px), 48px); }
+}
+/* every 821-1079 px tall stage screen: compact ledger rows, so the sheet and its foot take one or two clean steps */
+@media (min-height: 821px) and (max-height: 1079px) {
+  body.stage .ledger:not(.ledger-mini) td { height: 32px; padding-top: 3px; padding-bottom: 3px; }
+}
+/* a narrow tall screen: the run's end screen keeps both tickets (the pin line repeats what the stamp says) */
+@media (max-width: 1200px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage .ticket:last-child .ticket-pin { display: none; }
+  body.stage .ticket-head { flex-wrap: nowrap; }
+  body.stage .ticket-head .stamp { font-size: calc(11px * var(--scale)); }
+}
+/* a 1080p window: the replay's log reads larger, in the room the console had below it */
+@media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage .console { height: calc(100vh - 305px); }
+  body.stage .console-log { font-size: 15.5px; }
+}
