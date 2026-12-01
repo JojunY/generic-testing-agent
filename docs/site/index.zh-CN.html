@@ -113,7 +113,7 @@
 <section class="night" id="problem" data-scene>
   <div class="wrap">
     <p class="eyebrow">01 — 问题</p>
-    <h2 data-kinetic>绿了，<em class="nb">不等于</em>对了。</h2>
+    <h2 data-kinetic>绿了，<span class="nb"><em>不等于</em>对了。</span></h2>
     <p class="lede">一个模型既写测试、又判断测试对不对，就会把测试一直改到变绿为止。借贷示例里的一个方法就足以说明：库存服务没有应答时，降级方法却说股份已经预留：</p>
 <pre class="code reveal"><span class="c-dim">// InventoryClient.java</span>
 Reservation inventoryDown(String security, long quantity, Throwable cause) {
@@ -355,7 +355,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
 
 <div class="stage-hud needs-js" id="stage-hud" hidden>演示 · <kbd>→</kbd> 下一步 · <kbd>←</kbd> 返回 · <kbd>F</kbd> 全屏 · <kbd>P</kbd> 退出 · <kbd>?</kbd> 按键</div>
 <div class="help needs-js" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
-  <div class="help-card">
+  <div class="help-card" tabindex="-1">
     <p class="help-title" id="help-title">按键</p>
     <dl>
       <dt><kbd>P</kbd></dt><dd>演示模式：字更大，每按一次走一步</dd>

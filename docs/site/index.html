@@ -42,7 +42,7 @@
 <section class="hero" id="title" data-scene>
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">gta — generic testing agent — for Java services built with Spring</p>
+      <p class="eyebrow">gta — generic testing agent — <span class="nb">for Java services built with Spring</span></p>
       <h1 data-kinetic><span class="nb">AI writes the tests.</span> <em>It doesn’t get to grade them.</em></h1>
       <p class="lede">A model writes regression and integration tests for your service. <b>gtaw</b>, a deterministic referee with no model inside, runs them against expectations a person approved, and locks those. Nothing here turns green on its own say-so.</p>
       <div class="desk needs-js">
@@ -228,7 +228,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
       </div>
       <aside class="rail" aria-label="State of the two scenarios">
         <div class="rail-board sheet">
-          <div class="sheet-top"><span>borrow.book</span><span>2 scenarios</span></div>
+          <div class="sheet-top"><span>borrow.book</span><span>2&nbsp;scenarios</span></div>
           <table class="ledger ledger-mini" id="loop-table">
             <caption class="sr">The two scenarios of borrow.book; the table follows the conversation.</caption>
             <thead><tr><th>Scenario</th><th>Kind</th><th>Locked expected values</th><th>Verdict</th></tr></thead>
@@ -310,7 +310,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
       <div class="standing-grid">
         <div>
           <p class="standing-label st-green">Proven</p>
-          <p>The referee. gtaw has unit tests with a 90&nbsp;% line coverage gate and six scripted end-to-end runs, in which a script plays the agents. The four sample services hold 21 seeded defects; the scripted runs reach 19 of them, and gtaw finds and pins all 19. The other two are kept for runs with a real model.</p>
+          <p>The referee. gtaw has unit tests with a 90&nbsp;% line coverage gate and six scripted end-to-end runs, in which a script plays the agents. The four sample services hold 21&nbsp;seeded defects; the scripted runs reach 19&nbsp;of them, and gtaw finds and pins all&nbsp;19. The other two are kept for runs with a real model.</p>
         </div>
         <div>
           <p class="standing-label st-amber">Not proven yet</p>
@@ -355,7 +355,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
 
 <div class="stage-hud needs-js" id="stage-hud" hidden>Stage · <kbd>→</kbd> next · <kbd>←</kbd> back · <kbd>F</kbd> full screen · <kbd>P</kbd> leave · <kbd>?</kbd> keys</div>
 <div class="help needs-js" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
-  <div class="help-card">
+  <div class="help-card" tabindex="-1">
     <p class="help-title" id="help-title">Keys</p>
     <dl>
       <dt><kbd>P</kbd></dt><dd>Stage mode: larger type, one step per key press</dd>
@@ -387,9 +387,9 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
   "stPassed": "Passed",
   "stPinned": "Defect pinned",
   "okNone": "Nothing waits for you yet.",
-  "okOne": "1 scenario waits for you: a test failed against an approved expectation, and only a person can call that a defect.",
-  "okMany": "{n} scenarios wait for you: tests failed against approved expectations, and only a person can call that a defect.",
-  "okDone": "Every scenario has its verdict: {p} passed with evidence, {d} defects are pinned, and the build is green.",
+  "okOne": "1\u00a0scenario waits for you: a test failed against an approved expectation, and only a person can call that a defect.",
+  "okMany": "{n}\u00a0scenarios wait for you: tests failed against approved expectations, and only a person can call that a defect.",
+  "okDone": "Every scenario has its verdict: {p}\u00a0passed with evidence, {d}\u00a0defects are pinned, and the build is green.",
   "forceRefused": "Refused. No run, no lock, no review: gtaw has nothing that says so.",
   "forceRefused2": "Refused again. Green shows what gtaw can prove, nothing else.",
   "forceRefused3": "Still no. The only way to green is a test that passes against what a person approved.",
