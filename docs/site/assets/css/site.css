@@ -854,6 +854,10 @@ body.stage .help-card { width: min(600px, 100%); }
   body.stage .ns-word { font-size: min(8.4vw, 11vh); }
   body.stage .standing { margin-top: 18px; padding-top: 20px; padding-bottom: 20px; }
   body.stage #start .reads { margin-top: clamp(32px, calc(100vh - 868px), 48px); }
+  body.stage .standing-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  body.stage .standing-title { margin-bottom: 14px; }
+  body.stage #problem .code:not(.small) { margin-top: 14px; padding-top: 12px; padding-bottom: 12px; }
+  body.stage #problem .lane-label { margin-bottom: 10px; }
 }
 /* every 821-1079 px tall stage screen: compact ledger rows, so the sheet and its foot take one or two clean steps */
 @media (min-height: 821px) and (max-height: 1079px) {
@@ -869,4 +873,13 @@ body.stage .help-card { width: min(600px, 100%); }
 @media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) {
   body.stage .console { height: calc(100vh - 305px); }
   body.stage .console-log { font-size: 15.5px; }
+}
+
+/* the replay holds its place when the run ends and the evidence appears below: no headline jump on the payoff frame */
+body.stage #loop { justify-content: flex-start; }
+.lane .lane-end { text-wrap: balance; }
+@media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) { body.stage .console-hint { font-size: 15px; } }
+body.stage:lang(zh-CN) .covers-scene .timetable-wrap { margin-top: 36px; }
+@media (min-width: 1201px) and (max-width: 1400px) and (min-height: 821px) and (max-height: 940px) {
+  body.stage:lang(en) #problem .lede { font-size: calc(19px * var(--scale)); }
 }
