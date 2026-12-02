@@ -822,9 +822,14 @@
       showTab(0);
     }
 
+    var queued = 0; // a reply sent while the refusal is being read
     form.addEventListener('submit', function (event) {
       event.preventDefault();
-      if (replay && replay.refusing()) return; // the refusal beat holds for a click or Enter too
+      if (replay && replay.refusing()) { // the refusal beat holds for a click or Enter too: the reply goes once it has been read
+        window.clearTimeout(queued);
+        queued = window.setTimeout(function () { form.dispatchEvent(new Event('submit', { cancelable: true })); }, 150);
+        return;
+      }
       reply(input.value.trim());
     });
     $('run-meta').textContent = t('runMeta', RUN.meta);
@@ -1069,9 +1074,19 @@
       settle = window.setTimeout(function () {
         if (staged() && !fits()) stage(shown || undefined); // too small now (no button, no HUD there): back to the page
         if (staged() && shown) { // the same scene, and the same place in it as far as it still goes
+          shown.style.paddingBottom = ''; // the room made for the old size (scenes above keep theirs: the page stays put)
           shown.scrollIntoView({ behavior: 'instant', block: 'start' }); // not smooth: the next line measures from here
-          var further = Math.min(into, Math.max(0, shown.getBoundingClientRect().bottom - window.innerHeight + FADE)); // a step may end the fade's height further
+          var over = shown.getBoundingClientRect().bottom - parseFloat(window.getComputedStyle(shown).paddingBottom) - window.innerHeight;
+          // the same place, unless the scene's content would end in the upper part of the screen there (it fits better
+          // now): then only as far as its end, with the fade's height a step may go; nowhere if it fits now
+          var further = over > 8 ? into : 0;
+          if (further && over + window.innerHeight - further < window.innerHeight * 0.6) further = Math.min(into, over + FADE);
           if (further) window.scrollBy({ top: further, behavior: 'instant' });
+          var short = window.innerHeight - shown.getBoundingClientRect().bottom; // and the next scene never shows below it
+          if (short > 0 && further) {
+            shown.style.paddingBottom = parseFloat(window.getComputedStyle(shown).paddingBottom) + short + 'px';
+            padded.push(shown);
+          }
           holding = Date.now() + 400;
         }
         resizing = false;
@@ -1115,12 +1130,14 @@
       var reach = bottom - HEAD - 28;
       dy = Math.min(dy, reach); // never past what the screen has not shown yet
       dy = Math.max(dy, scene.top - HEAD);
-      if (dy > 0) dy = clear(home, dy, Math.max(1, Math.min(box.top - dy - HEAD - 4, reach - dy))); // no sliver; its top stays, nothing unseen skipped
+      if (dy > 0) dy = clear(home, dy, Math.max(1, Math.min(box.top - dy - HEAD - 4, reach - dy, 120))); // no sliver; its top stays, nothing unseen skipped
       // the nudge must not leave the target cut at the bottom: it ends on screen when its top can stay in view
       if (box.bottom - dy > bottom) {
         dy = Math.max(dy, Math.min(box.bottom - bottom + 8, box.top - HEAD - 8, reach));
-        dy = clear(home, dy, Math.max(1, Math.min(box.top - dy - HEAD - 4, reach - dy))); // and still no sliver
+        dy = clear(home, dy, Math.max(1, Math.min(box.top - dy - HEAD - 4, reach - dy, 120))); // and still no sliver
       }
+      var tail = dy > 0 ? sliver(home, HEAD + dy) : 0; // a row the nudge left cut, in any column, goes up whole
+      if (tail && box.top - dy - tail >= HEAD) dy += tail;
       window.scrollBy({ top: dy, behavior: smooth });
     }
     /**
@@ -1268,7 +1285,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2].forEach(function (dy) { // -24: a block whose shadow alone crosses the line
           var cut = under(window.innerWidth * x, HEAD + dy + step, scene);
-          var row = cut && scene.contains(cut) ? cut.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console') : null;
+          var row = cut && scene.contains(cut) ? cut.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console') : null;
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           var end = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0); // its shadow counts
@@ -1302,7 +1319,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2, 14, 26].forEach(function (dy) {
           var hit = under(window.innerWidth * x, line + dy, scene);
-          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console') : null;
+          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console') : null;
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           // a headline's underline is drawn below its box (the Chinese em): count it in
@@ -1344,7 +1361,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2].forEach(function (dy) {
           var hit = under(window.innerWidth * x, line + dy, scene);
-          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console, .sheet-top') : null;
+          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console, .sheet-top') : null;
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           var bottom = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0);
