@@ -827,11 +827,14 @@
     var queued = 0; // a reply sent while the refusal is being read
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      if (queued) queuedAt = Date.now(); // a reply that replaces a held one counts as it: the next click does not reset
       window.clearTimeout(queued); // one reply, whichever way it comes
+      queued = 0;
       if (replay && replay.refusing()) { // the refusal beat holds for a click or Enter too: the reply goes once it has been read
         queued = window.setTimeout(function () {
           if (document.body.classList.contains('stage')) $('console').scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); // where it plays
           queuedAt = Date.now();
+          queued = 0;
           form.dispatchEvent(new Event('submit', { cancelable: true }));
         }, 150);
         return;
@@ -1074,11 +1077,17 @@
       return window.innerHeight - (goesOn(scene) ? FADE : 0);
     }
     // the page (not stage mode) keeps the reader's place too: the scene at the top and how far into it, as a fraction
+    // only a change of width reflows the text: a height change (a phone's address bar) leaves the reader's scrolling alone
     var anchor = null;
-    var size = window.innerWidth + 'x' + window.innerHeight;
+    var width = window.innerWidth;
+    var restored = 0; // when the page last put itself back: that scroll is not the reader's
     window.addEventListener('scroll', function () {
-      if (staged() || resizing || size !== window.innerWidth + 'x' + window.innerHeight) return; // a reflow's scroll is not the reader's
-      var scene = currentScene();
+      if (staged() || width !== window.innerWidth || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      var scene = scenes.filter(function (each) { // the scene under the header, not the one at mid-screen
+        var box = each.getBoundingClientRect();
+        return box.top <= HEAD && box.bottom > HEAD;
+      })[0];
+      if (!scene) return;
       var box = scene.getBoundingClientRect();
       anchor = { scene: scene, part: (HEAD - box.top) / box.height };
     }, { passive: true });
@@ -1104,11 +1113,12 @@
           }
           holding = Date.now() + 400;
         }
-        if (!staged() && anchor) { // back to the same part of the same scene, whatever the reflow did
+        if (!staged() && anchor && width !== window.innerWidth) { // back to the same part of the same scene after a reflow
           var box = anchor.scene.getBoundingClientRect();
+          restored = Date.now();
           window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
         }
-        size = window.innerWidth + 'x' + window.innerHeight;
+        width = window.innerWidth;
         resizing = false;
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
