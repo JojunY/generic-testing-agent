@@ -408,7 +408,11 @@
       stage: function (on) { art.setMarkScale(on ? 1.15 : 1); }
     };
     // paper shows where the run stops, as the page without script does: every scenario with gtaw's final verdict
+    // and the screen gets back the run as it was: the answer stays the visitor's to give
+    var before = null;
     function settle() {
+      if (before) return;
+      before = rows.map(function (row) { return row.state; });
       timers.forEach(window.clearTimeout);
       timers = [];
       rows.forEach(function (row, i) {
@@ -416,9 +420,17 @@
         if (row.state !== end) move(i, end);
       });
     }
+    function unsettle() {
+      if (!before) return;
+      var kept = before;
+      before = null;
+      rows.forEach(function (row, i) { if (row.state !== kept[i]) move(i, kept[i]); });
+      hurry(); // a scenario stopped on its way goes on to where it stops
+    }
     window.addEventListener('beforeprint', settle);
+    window.addEventListener('afterprint', unsettle);
     var printing = window.matchMedia && window.matchMedia('print');
-    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { if (event.matches) settle(); });
+    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { (event.matches ? settle : unsettle)(); });
     run();
   }
 
@@ -1222,6 +1234,7 @@
      * One step of a presentation: reply OK where the page waits for a person; otherwise the rest of a scene that is
      * taller than the screen; otherwise the next scene.
      */
+    var lifts = 0; // steps that brought the title's desk up from under the foot (at most two, then OK goes ahead)
     var presses = 0; // steps taken: a delayed scroll stands down once the presenter has moved on
     var moved = 0; // when the page last scrolled
     window.addEventListener('scroll', function () { moved = Date.now(); }, { passive: true });
@@ -1235,7 +1248,20 @@
       var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
       // a stacked title puts the question under its figure: the steps go down to it before the answer is given
       var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight;
+      if (id === 'title' && board && board.waiting() && !unasked && lifts < 2) {
+        // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
+        var desk = item.closest('.desk').getBoundingClientRect();
+        var low = window.innerHeight - FADE;
+        var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading, on screen, stays whole
+        var lift = Math.min(desk.bottom - low + 16, desk.top - HEAD - 8, head.bottom > HEAD ? head.top - HEAD - 8 : Infinity);
+        if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
+          lifts++;
+          window.scrollBy({ top: lift, behavior: smooth });
+          return true;
+        }
+      }
       if ((id === 'title' || id === 'ledger') && board && board.waiting() && !unasked) {
+        lifts = 0;
         // within a screen it comes up; further down (a stacked ledger) the rows on screen take their stamps where they are
         if (id === 'ledger' && item.getBoundingClientRect().top < 2 * window.innerHeight - HEAD) show(item);
         return board.ok();
@@ -1535,6 +1561,11 @@
       var presenting = { ArrowRight: 1, ArrowLeft: 1, PageDown: 1, PageUp: 1, ' ': 1 }[event.key];
       if (typing && staged() && presenting && target.id === 'reply' && !target.value.trim()) {
         target.value = '';
+        target.blur();
+        typing = false;
+      }
+      // a clicker's page keys never edit a line of text: they step the deck, and a refused reply stays to be fixed
+      if (typing && staged() && target.id === 'reply' && (event.key === 'PageDown' || event.key === 'PageUp')) {
         target.blur();
         typing = false;
       }

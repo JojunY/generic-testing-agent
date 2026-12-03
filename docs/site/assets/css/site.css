@@ -129,6 +129,7 @@ h2 { font-size: clamp(36px, 4.7vw, 74px); line-height: 1.04; max-width: 17ch; }
   section:not(.hero) > .wrap > h2 + .lede { grid-column: 2; align-self: end; margin-top: 0; padding-bottom: 0.35em; max-width: 46ch; }
 }
 h2 code { font-size: 0.66em; vertical-align: 0.1em; background: var(--ink); color: var(--paper); padding: 0.04em 0.24em; border-radius: 8px; }
+:lang(zh-CN) h2 code { margin-left: 0.12em; } /* after a Chinese character the pill keeps a hair of air */
 h3 { font-size: calc(27px * var(--scale)); line-height: 1.15; letter-spacing: -0.012em; }
 .nb { white-space: nowrap; }
 .lede { max-width: 58ch; margin: 28px 0 0; font-family: var(--serif); font-size: calc(20.5px * var(--scale)); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
@@ -149,7 +150,7 @@ h3 { font-size: calc(27px * var(--scale)); line-height: 1.15; letter-spacing: -0
 :lang(zh-CN) h1 { font-size: clamp(36px, 4.4vw, 66px); line-height: 1.24; }
 :lang(zh-CN) h1 em { display: inline-block; }
 :lang(zh-CN) h2 { font-size: clamp(34px, 4.4vw, 72px); line-height: 1.18; max-width: 13em; }
-:lang(zh-CN) h3 { line-height: 1.2; font-weight: 500; }
+:lang(zh-CN) h3, :lang(zh-CN) .reads b { font-family: var(--sans); line-height: 1.2; font-weight: 500; letter-spacing: 0; } /* one face for a title: its Latin words (gta, README) as sans as its Chinese */
 :lang(zh-CN) .desk-note .tool { text-decoration: underline; text-underline-offset: 3px; }
 /* punctuation after an underlined word keeps its place but not the underline (kinetic() wraps it) */
 .pn { display: inline-block; }
@@ -786,7 +787,7 @@ body.stage .help-card { width: min(600px, 100%); }
   .strip .stamp, .art-label { opacity: 1; }
   .shape-ring path { stroke-dashoffset: 0; animation: none !important; }
   .ns-word::after { transform: scaleX(1); transition: none; }
-  .key, .reads a, .chip, .top, .ledger td { transition: none; }
+  .key, .reads a, .chip, .top, .ledger td, .stage-hud { transition: none; }
 }
 
 @media print {
@@ -942,10 +943,22 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
   body.stage .ledger:not(.ledger-mini), body.stage .ledger:not(.ledger-mini) tbody { display: block; }
   body.stage .ledger:not(.ledger-mini) tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   body.stage .ledger:not(.ledger-mini) tr:nth-child(even) { border-left: 1px solid var(--rule); }
+  body.stage .ledger:not(.ledger-mini) tr { row-gap: 9px; } /* a scenario id on two lines keeps clear of the tilted stamp */
+  body.stage .ledger:not(.ledger-mini) .c-scn { grid-column: 1 / -1; } /* the kind is not shown here: the id has the card's width */
 }
 /* a phone: the console's bar keeps the service and gtaw's state on one line each, without the "chat" kind */
 @media (max-width: 480px) {
   .console-bar { padding: 12px 16px; font-size: 10.5px; letter-spacing: 0.06em; }
-  .console-bar > span:first-child { white-space: nowrap; }
+  .console-bar > span:first-child { white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .console-bar .pen { white-space: nowrap; flex: none; } /* every state of gtaw's pen on one line: the bar never changes height */
   .bar-kind { display: none; }
+}
+/* a laptop stage: the Chinese problem heading on one line (nine characters in a column of 41 to 42vw), so the two
+   cards below fit the screen whole */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage:lang(zh-CN) #problem h2 { font-size: min(4.35vw, 8.8vh); }
+}
+@media (max-width: 400px) {
+  .console-bar { gap: 8px; padding: 12px 12px; letter-spacing: 0.03em; }
+  .console-bar .pen { gap: 6px; }
 }
