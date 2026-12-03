@@ -590,6 +590,7 @@
         key.firstChild.nodeValue = t('replayAgain') + ' ';
         showEvidence();
         window.dispatchEvent(new Event('scroll')); // the scene grew: the header and the foot fade look again
+        if (!document.body.classList.contains('stage') && document.activeElement === document.body) key.focus({ preventScroll: true }); // Enter runs it again
         return;
       }
       setPen('you');
@@ -1077,12 +1078,16 @@
       return window.innerHeight - (goesOn(scene) ? FADE : 0);
     }
     // the page (not stage mode) keeps the reader's place too: the scene at the top and how far into it, as a fraction
-    // only a change of width reflows the text: a height change (a phone's address bar) leaves the reader's scrolling alone
+    // the page keeps the reader's place through a reflow; a small height change (a phone's address bar) is left alone
     var anchor = null;
     var width = window.innerWidth;
+    var height = window.innerHeight;
+    function reflowed() { // the page's own lengths changed: a new width, or a height change bigger than an address bar's
+      return width !== window.innerWidth || Math.abs(height - window.innerHeight) > 120;
+    }
     var restored = 0; // when the page last put itself back: that scroll is not the reader's
     window.addEventListener('scroll', function () {
-      if (staged() || width !== window.innerWidth || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      if (staged() || reflowed() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
       var scene = scenes.filter(function (each) { // the scene under the header, not the one at mid-screen
         var box = each.getBoundingClientRect();
         return box.top <= HEAD && box.bottom > HEAD;
@@ -1113,12 +1118,13 @@
           }
           holding = Date.now() + 400;
         }
-        if (!staged() && anchor && width !== window.innerWidth) { // back to the same part of the same scene after a reflow
+        if (!staged() && anchor && reflowed()) { // back to the same part of the same scene after a reflow
           var box = anchor.scene.getBoundingClientRect();
           restored = Date.now();
           window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
         }
         width = window.innerWidth;
+        height = window.innerHeight;
         resizing = false;
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
