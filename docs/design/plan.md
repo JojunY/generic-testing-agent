@@ -1264,7 +1264,7 @@ profile finds the team's suite (a test class with `@IncludeEngines("cucumber")` 
 
 | Object | Rule |
 |---|---|
-| spec / oracle shard | `.gta/specs/<domain>/<flow-name>.spec.md` / `.oracles.json`; the service overview is `.gta/specs/service-overview.md`. In a monorepo each service module has its own `.gta/` |
+| spec / oracle shard | `.gta/specs/<domain>/<flow-name>.spec.md` / `.oracles.json`; the service overview is `.gta/specs/service-overview.md`. In a multi-module repository `.gta/` stays at the repository root and `build.module` names the service module (§15) |
 | test classes | `<SourceClass><Suffix>` in the source class's package, one per source class and suffix: `Test` unit, `SliceTest` Spring slice, `IT` component, `ContractIT` contract, `E2ETest` end-to-end (in `src/test/e2e/java`). The source class is the flow's entry point (`api/BorrowController` → `api/BorrowControllerIT`); flows of one source share its test class. The seed test is `<@SpringBootApplication class>IT`. Full rules, support-code suffixes and exceptions: [test-naming.md](../guides/test-naming.md) |
 | test selection | explicit, never a plugin default: gtaw passes `-Dtest` from the suffix table; the service's Surefire runs `*Test`, Failsafe `*IT`; `E2ETest` runs only in its profile |
 | name conflicts | when the test class gta would write exists and is not a gta test, gtaw asks the developer (share the file, skip, or check again) and never decides itself |

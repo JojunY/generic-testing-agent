@@ -39,6 +39,16 @@ class GtaConfigTest {
     }
 
     @Test
+    void shouldKeepTheDefaultForANullValue() throws Exception {
+        GtaConfig c = load("{ \"output\": { \"language\": null }, \"build\": null, "
+                + "\"budgets\": { \"maxItemsPerSession\": null } }");
+
+        assertEquals("en", c.output.language, "null is the same as a missing key");
+        assertEquals("auto", c.build.tool);
+        assertEquals(5, c.budgets.maxItemsPerSession);
+    }
+
+    @Test
     void shouldNotLetARepositoryLowerTheOrganisationFloors() throws Exception {
         GtaConfig c = load(
                 "{ \"qualityGates\": { \"oracleReview\": false, \"stabilityRepeat\": 1 }, \"spec\": { \"maxQuestionsPerRound\": 9 } }");

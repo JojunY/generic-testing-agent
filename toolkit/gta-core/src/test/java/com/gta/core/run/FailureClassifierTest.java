@@ -177,6 +177,21 @@ class FailureClassifierTest {
     }
 
     @Test
+    void shouldSkipJava8LambdaFramesLikeFrameworkCode() {
+        // Java 8 prints a lambda's frame as Outer$$Lambda$1/<id>: the <id> is not a class of the service
+        TestOutcome c = failing(
+                "error",
+                "java.lang.NullPointerException",
+                "java.lang.NullPointerException\n\tat java.util.Objects.requireNonNull(Objects.java:203)\n"
+                        + "\tat com.acme.order.OrderIT$$Lambda$1/1234567.apply(Unknown Source)\n"
+                        + "\tat com.acme.order.OrderIT.should(OrderIT.java:10)");
+
+        FailureClassifier.classify(c, PROD, TESTS);
+
+        assertEquals(ErrorCode.TEST_CODE_ERROR.name(), c.code, "the test's own code failed");
+    }
+
+    @Test
     void shouldReadGradleFramesWithTheirClassLoaderName() {
         // Gradle's JUnit XML keeps the class loader in front of each frame
         TestOutcome c = failing(

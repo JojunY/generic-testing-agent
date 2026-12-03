@@ -33,6 +33,13 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- PR mode goes on to the next affected flow after an explain-only or blocked one, instead of returning "done" for the same flow on every `/gta`.
+- A naming conflict answered "add gta's tests to it" covers every item of that test class: a later item no longer commits the developer's uncommitted edits once gta's first test (with `@Tag("gta")`) is in the class.
+- A Java 8 lambda frame (`X$$Lambda$1/123.apply`) is no longer read as a class named `123`, which sent errors in test code to triage instead of repair.
+- gtaw refuses a root below the top of the git work tree (`ENV_NOT_A_GIT_REPO`): git's paths and gta's would not match there. `.gta/` stays at the repository root, with `build.module` for the service (plan §15).
+- An approval whose commit fails (for example without a git identity) is undone, so approving again records one approval, not two.
+- A `null` value in `.gta/config.json` keeps the default, as a missing key does, instead of failing as an internal error.
+- `gtaw.cmd` in a repository at a drive root (`X:\`) runs on that root, not on the current folder of the drive.
 - The session report lists a person's decisions on items (a confirmed defect) with the spec answers and approvals; the commit that records such a decision says "record defect confirmation", not "escalate"; the status block's gate line no longer reads as if checking nothing caused the decision (plan §5.5, §5.10).
 - Status block wording (plan §5.10): the approval prompt says the spec waits for your approval, not for answers; a failed test keeps its expected and actual values on its line; a suspected defect asks "is it a product defect?" instead of repeating the reviewer's reason; at the end of a session "Needs you" says "nothing", not "nothing, continuing"; the flow prompt says a flow's number works as well as its id.
 - `scripts/site/record-demo.sh --lang zh-CN` has the scripted agents write the spec and their reasons in Chinese (`scripts/site/demo/book.spec.zh-CN.md`), and the recorded commit is marked `+local` when gta has uncommitted changes.

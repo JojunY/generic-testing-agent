@@ -109,7 +109,7 @@ final class ItemCommitter {
         }
     }
 
-    private static String readIfExists(Path file) {
+    static String readIfExists(Path file) {
         try {
             return Files.exists(file) ? Files.readString(file, StandardCharsets.UTF_8) : null;
         } catch (IOException e) {
@@ -117,7 +117,7 @@ final class ItemCommitter {
         }
     }
 
-    private static void restore(Path file, String content) {
+    static void restore(Path file, String content) {
         try {
             if (content == null) {
                 Files.deleteIfExists(file);
