@@ -893,3 +893,9 @@ body.stage:lang(zh-CN) .covers-scene .timetable-wrap { margin-top: 36px; }
 body.stage .slot { text-wrap: balance; }
 /* the Chinese note breaks between clauses, not inside one */
 body.stage:lang(zh-CN) .slot { word-break: keep-all; }
+/* above 1080p and below the large-room layout, the covers headline keeps its two halves */
+@media (min-width: 1921px) and (max-width: 2199px) and (min-height: 821px) {
+  body.stage:lang(en) #covers > .wrap { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  body.stage:lang(en) #covers h2 { font-size: min(5.6vw, 107.52px); }
+  body.stage:lang(en) #covers h2 em { display: block; }
+}
