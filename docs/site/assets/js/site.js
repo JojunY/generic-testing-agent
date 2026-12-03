@@ -407,6 +407,18 @@
       waiting: function () { return rows.some(function (row) { return row.state === 'waiting'; }); },
       stage: function (on) { art.setMarkScale(on ? 1.15 : 1); }
     };
+    // paper shows where the run stops, as the page without script does: every scenario with gtaw's final verdict
+    function settle() {
+      timers.forEach(window.clearTimeout);
+      timers = [];
+      rows.forEach(function (row, i) {
+        var end = row.end === 'passed' ? 'passed' : 'pinned';
+        if (row.state !== end) move(i, end);
+      });
+    }
+    window.addEventListener('beforeprint', settle);
+    var printing = window.matchMedia && window.matchMedia('print');
+    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { if (event.matches) settle(); });
     run();
   }
 
@@ -636,6 +648,7 @@
       timers.push(later(delay, ready));
     }
 
+    var PLAIN_OK = /^\s*(?:ok|okay|\u597d\u7684|\u597d|\u786e\u8ba4|\u78ba\u8a8d|\u540c\u610f)[\s,\uff0c;\uff1b\u3002.!\uff01]*$/i;
     function reply(text) {
       if (playing) return false;
       if (next >= beats.length) {
@@ -648,6 +661,8 @@
       var expected = beats[next].reply;
       // gtaw takes a flow's id where it took its number: so does the replay
       var same = /^\d+$/.test(expected) && text === (RUN.meta && RUN.meta.flow);
+      // and every reply it reads as a plain OK (AnswerParser.PLAIN_OK): okay and the Chinese aliases, with trailing punctuation
+      if (/^ok$/i.test(expected) && PLAIN_OK.test(text)) same = true;
       if (text && !same && text.toLowerCase() !== expected.toLowerCase()) {
         hint.textContent = t('replyHintWrong', { reply: expected });
         shake(form);
@@ -1217,8 +1232,10 @@
       var scene = currentScene();
       var id = scene.id;
       if ((id === 'title' || id === 'ledger') && board && board.running()) return board.hurry();
-      if ((id === 'title' || id === 'ledger') && board && board.waiting()) {
-        var item = scene.querySelector('.sheet-desk .desk-item'); // OK and its note: what the beat is about
+      var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
+      // a stacked title puts the question under its figure: the steps go down to it before the answer is given
+      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight;
+      if ((id === 'title' || id === 'ledger') && board && board.waiting() && !unasked) {
         // within a screen it comes up; further down (a stacked ledger) the rows on screen take their stamps where they are
         if (id === 'ledger' && item.getBoundingClientRect().top < 2 * window.innerHeight - HEAD) show(item);
         return board.ok();
@@ -1323,6 +1340,8 @@
       if (!hit || !scene.contains(hit)) return null;
       var row = hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console' + (withHeads ? ', .sheet-top' : ''));
       if (row && row.tagName === 'TD' && window.getComputedStyle(row.parentNode).display === 'grid') row = row.parentNode;
+      // a step of the start is its label and its command: one block, so the label never goes up without its command
+      if (row && row.parentNode.closest('.steps li')) row = row.parentNode.closest('.steps li');
       // stacked one above the other (a narrow stage), a role or the title's figure is a card: its padding counts
       if (!row && window.innerWidth <= 1040) row = hit.closest('.role, .art');
       return row;
