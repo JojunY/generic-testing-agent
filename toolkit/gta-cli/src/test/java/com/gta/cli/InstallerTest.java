@@ -213,6 +213,24 @@ class InstallerTest {
     }
 
     @Test
+    void shouldNormaliseTheModuleInTheCiGateAsGtawDoes() throws Exception {
+        Files.delete(root.resolve("pom.xml"));
+        Files.writeString(root.resolve("settings.gradle.kts"), "include(\"services:order-api\")\n");
+        Files.writeString(root.resolve("build.gradle.kts"), "\n");
+        Files.createDirectories(root.resolve(".gta"));
+        Files.createDirectories(root.resolve("services/order-api"));
+        Files.writeString(root.resolve("services/order-api/build.gradle.kts"), "plugins { java }\n");
+        Files.writeString(root.resolve(".gta/config.json"), "{\"build\":{\"module\":\"./services/order-api/\"}}");
+        Files.writeString(root.resolve("gradlew"), "#!/bin/sh\n");
+
+        new Installer(root).install("copilot", null, null, false, true);
+
+        String gate = Files.readString(root.resolve(".github/workflows/gta-gate.yml"));
+        assertTrue(gate.contains("./gradlew --console=plain :services:order-api:test"), gate);
+        assertTrue(gate.contains("--reports services/order-api/build/test-results/test"), gate);
+    }
+
+    @Test
     void shouldInstallIntoAGradleServiceAndRunItsGateThroughGradle() throws Exception {
         Files.delete(root.resolve("pom.xml"));
         Files.writeString(root.resolve("build.gradle.kts"), "plugins { java }\n");

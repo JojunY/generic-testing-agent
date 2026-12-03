@@ -1069,6 +1069,12 @@ class EngineTest {
             Path app = root.resolve("src/main/java/com/example/order/OrderApplication.java");
             Files.writeString(app, Files.readString(app) + "// out of scope\n");
             assertEquals(
+                    List.of("src/main/java/com/example/order/OrderApplication.java"),
+                    loop().check(s01, token(out)).get("outOfScopeReverted"),
+                    "the change check runs on every check, not only on submit (plan §5.8)");
+            assertTrue(git("diff", "--quiet", "--", "src/main").ok(), "the check ran on the reverted tree");
+            Files.writeString(app, Files.readString(app) + "// out of scope\n");
+            assertEquals(
                     ErrorCode.POLICY_OUT_OF_SCOPE_CHANGE.name(),
                     loop().submitItem(s01, token(out)).get("code"));
             assertTrue(git("diff", "--quiet", "--", "src/main").ok(), "the production edit was reverted");

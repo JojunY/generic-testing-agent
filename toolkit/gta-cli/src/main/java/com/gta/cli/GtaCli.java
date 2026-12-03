@@ -40,6 +40,7 @@ import picocli.CommandLine.Parameters;
         // every subcommand takes --help too: it is what a usage error tells people to run
         scope = CommandLine.ScopeType.INHERIT,
         mixinStandardHelpOptions = true,
+        scope = CommandLine.ScopeType.INHERIT, // --help works on every subcommand: the usage-error hint names it
         versionProvider = GtaCli.Version.class,
         description = "Generic Testing Agent toolkit: spec-first test harness for Java/Spring services.",
         subcommands = {

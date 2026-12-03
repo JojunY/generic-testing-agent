@@ -3,7 +3,6 @@ package com.gta.core.util;
 import com.gta.core.error.ErrorCode;
 import com.gta.core.error.GtaException;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Stream;
 
 /**
  * Thin git wrapper. Only gtaw performs git writes; agents never do (plan §5.2).
@@ -210,12 +208,22 @@ public final class Git {
     public java.util.Set<Integer> changedLines(String baseRef, String path) {
         if (!isTracked(path)) {
             Set<Integer> all = new TreeSet<>();
-            try (Stream<String> lines = Files.lines(root.resolve(path))) {
-                long n = lines.count();
+            try {
+                // counted on bytes: a source file in ISO-8859-1 has its lines too
+                byte[] bytes = Files.readAllBytes(root.resolve(path));
+                int n = 0;
+                for (byte b : bytes) {
+                    if (b == '\n') {
+                        n++;
+                    }
+                }
+                if (bytes.length > 0 && bytes[bytes.length - 1] != '\n') {
+                    n++; // a last line without a line break
+                }
                 for (int i = 1; i <= n; i++) {
                     all.add(i);
                 }
-            } catch (IOException | UncheckedIOException e) {
+            } catch (IOException e) {
                 // unreadable: no lines
             }
             return all;

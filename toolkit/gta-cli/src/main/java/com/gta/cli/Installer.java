@@ -236,8 +236,9 @@ public final class Installer {
         } catch (GtaException e) {
             config = new GtaConfig();
         }
-        String module = config.build.module;
-        boolean gradle = com.gta.core.run.GradleRunner.selected(paths.withModule(module), config);
+        GtaPaths service = paths.withModule(config.build.module); // "./order-api/" is order-api, as everywhere
+        String module = service.module();
+        boolean gradle = com.gta.core.run.GradleRunner.selected(service, config);
         String reports;
         String build;
         if (gradle) {

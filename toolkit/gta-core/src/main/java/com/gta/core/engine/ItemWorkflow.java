@@ -331,10 +331,23 @@ final class ItemWorkflow {
             }
             s.checks++;
             PlanItem item = store.planItem(itemId);
+            Map<String, Object> out = new LinkedHashMap<>();
+            // the change check runs on every check too (plan §5.8): the test runs on the tree submit will see
+            ChangeChecker.Result scope = new ChangeChecker(paths)
+                    .check(
+                            s.baseline,
+                            item.ownsFiles,
+                            paths.recover().resolve(Ids.itemKey(item.id) + "-check-" + st.seq + "-" + s.checks),
+                            true);
+            if (!scope.ok()) {
+                out.put("outOfScopeReverted", scope.restored());
+                if (!scope.unrestorable().isEmpty()) {
+                    out.put("outOfScopeNotRestorable", scope.unrestorable());
+                }
+            }
             String runId = Ids.newRunId(git.head());
             RunResult run = ctx.runs.runItem(runId, item, false, false);
             AssertionScanner.ScenarioOracle oracle = ctx.runs.scanOracle(item);
-            Map<String, Object> out = new LinkedHashMap<>();
             out.put("runId", runId);
             out.put("checksLeft", config.budgets.maxChecksPerItem - s.checks);
             out.putAll(TestRuns.summarize(run));
