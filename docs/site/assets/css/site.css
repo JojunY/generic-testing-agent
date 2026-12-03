@@ -548,8 +548,8 @@ body.stage .roles { flex: 1 0 auto; }
 body.stage .evidence { margin-top: 64px; }
 body.stage .tab-body pre { max-height: calc(100vh - 56px - 28px - 36px - 190px); }
 body.stage .tab-body pre.wide { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); }
-body.stage .tab-body pre.wide.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(#000 calc(100% - 28px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-composite: intersect; }
-body.stage .tab-body pre.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 28px), transparent); mask-image: linear-gradient(#000 calc(100% - 28px), transparent); }
+body.stage .tab-body pre.wide.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 48px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); -webkit-mask-composite: source-in; mask-image: linear-gradient(#000 calc(100% - 48px), transparent), linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-composite: intersect; }
+body.stage .tab-body pre.more { -webkit-mask-image: linear-gradient(#000 calc(100% - 48px), transparent); mask-image: linear-gradient(#000 calc(100% - 48px), transparent); }
 /* 2: while the scene in view goes on below the screen, its foot dissolves into the scene's own paper or ink (site.js toggles goes-on) */
 body.stage section { --bg: var(--paper); --bg-grain: var(--grain); }
 body.stage section.night { --bg: var(--night); --bg-grain: var(--grain-light); }
@@ -575,6 +575,9 @@ body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right
   body.stage #start .reads { margin-top: 16px; }
   body.stage #start .reads a { padding: 14px 18px 16px; }
   body.stage #start .reads span { display: none; }
+  body.stage #start .lede { font-size: min(calc(19px * var(--scale)), 2.1vw); }
+  body.stage #start .reads { margin-top: clamp(20px, calc(100vh - 900px), 48px); }
+  body.stage #start .reads b { white-space: nowrap; font-size: min(calc(23px * var(--scale)), 1.9vw); }
 }
 /* four cards are too narrow below 1200 px for their notes: two by two where the screen is tall enough */
 @media (min-width: 1041px) and (max-width: 1199px) and (min-height: 1200px) {
@@ -819,3 +822,72 @@ body.stage .help-card { width: min(600px, 100%); }
   body.stage .timetable td { padding-top: 2px; padding-bottom: 2px; }
   body.stage .also { margin-top: 20px; }
 }
+
+/* a wide screen of 821-1079 px (a 1080p window, not full screen): the type a step smaller, so each scene stays one slide */
+@media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage { --scale: 1.05; }
+  body.stage h2 { font-size: min(107.52px, 9.6vh); }
+  body.stage .roles { margin-top: 20px; }
+}
+/* the run's end screen keeps its two tickets whole: the hint to try an edit is the presenter's, not the slide's */
+@media (min-height: 821px) and (max-height: 1079px) { body.stage .ticket-try { display: none; } }
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage { --scale: 1.1; }
+  body.stage h2 { font-size: min(clamp(48px, 7vw, 112px), 9.6vh); }
+}
+/* a 1440x900 laptop or a 1280x1024 screen: the problem, the roles, the ledger and safety each fit one slide */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage:lang(en) #problem h2 { font-size: min(4.6vw, 9.6vh); white-space: nowrap; }
+  body.stage:lang(en) #problem > .wrap { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); }
+  body.stage:lang(en) #problem .lede { max-width: 64ch; }
+  body.stage .lane { padding: 20px 26px 16px; }
+  body.stage .lane .lane-end { margin-top: 14px; }
+  body.stage .roles { margin-top: 24px; }
+  body.stage .role { padding-top: 18px; padding-bottom: 20px; }
+  body.stage .role-shape { height: 64px; }
+  body.stage .shape-blob { width: 52px; height: 52px; } body.stage .shape-square { width: 48px; height: 48px; } body.stage .shape-ring { width: 56px; height: 56px; }
+  body.stage .lane .tag { margin-top: 4px; }
+  body.stage .role-verb { font-size: min(6.3vw, 9.6vh); }
+  body.stage .role-sub { margin-bottom: 10px; padding-bottom: 10px; }
+  body.stage .role li { padding-top: 1px; padding-bottom: 1px; }
+  body.stage #ledger > .wrap > .eyebrow { margin-bottom: 12px; }
+  body.stage .ns-word { font-size: min(8.4vw, 11vh); }
+  body.stage .standing { margin-top: 18px; padding-top: 20px; padding-bottom: 20px; }
+  body.stage #start .reads { margin-top: clamp(32px, calc(100vh - 868px), 48px); }
+  body.stage .standing-grid { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1fr); gap: 28px; }
+  body.stage .standing-title { margin-bottom: 14px; }
+  body.stage #problem .code:not(.small) { margin-top: 14px; padding-top: 12px; padding-bottom: 12px; }
+  body.stage #problem .lane-label { margin-bottom: 10px; }
+}
+/* every 821-1079 px tall stage screen: compact ledger rows, so the sheet and its foot take one or two clean steps */
+@media (min-height: 821px) and (max-height: 1079px) {
+  body.stage .ledger:not(.ledger-mini) td { height: 32px; padding-top: 3px; padding-bottom: 3px; line-height: 1.2; }
+}
+/* a narrow tall screen: the run's end screen keeps both tickets (the pin line repeats what the stamp says) */
+/* the ticket head keeps one line where the scenario and its stamp fit side by side */
+@media (min-width: 1080px) and (max-width: 1200px) and (min-height: 821px) and (max-height: 1079px) { body.stage .ticket-head { flex-wrap: nowrap; } }
+@media (max-width: 1200px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage .ticket:last-child .ticket-pin { display: none; }
+  body.stage .ticket-head .stamp { font-size: calc(11px * var(--scale)); }
+}
+/* a 1080p window: the replay's log reads larger, in the room the console had below it */
+@media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage .console { height: calc(100vh - 305px); }
+  body.stage .console-log { font-size: 15.5px; }
+}
+
+/* the replay holds its place when the run ends and the evidence appears below: no headline jump on the payoff frame */
+body.stage #loop { justify-content: flex-start; }
+.lane .lane-end { text-wrap: balance; }
+@media (min-width: 1701px) and (min-height: 821px) and (max-height: 1079px) { body.stage .console-hint { font-size: 15px; } }
+body.stage:lang(zh-CN) .covers-scene .timetable-wrap { margin-top: 36px; }
+@media (min-width: 1201px) and (max-width: 1400px) and (min-height: 821px) and (max-height: 940px) {
+  body.stage:lang(en) #problem .lede { font-size: calc(19px * var(--scale)); }
+}
+/* the covers headline keeps its two halves (roman, then italic) where the column is narrow */
+@media (min-width: 1201px) and (max-width: 1400px) and (min-height: 821px) and (max-height: 1079px) {
+  body.stage:lang(en) #covers h2 { font-size: min(5.4vw, 8.6vh); }
+  body.stage:lang(en) #covers h2 em { display: block; }
+}
+/* the empty ticket's note breaks into even lines, not a word or two left alone */
+body.stage .slot { text-wrap: balance; }
