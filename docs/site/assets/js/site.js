@@ -430,6 +430,7 @@
     var beats = [];
     var next = 0;
     var playing = false;
+    var queuedAt = 0; // when a reply held back by the refusal beat went
     var timers = [];
     var lock = {};
     var scenarios = {};
@@ -633,6 +634,7 @@
     function reply(text) {
       if (playing) return false;
       if (next >= beats.length) {
+        if (Date.now() - queuedAt < 800) return false; // a click meant for the held reply does not wipe the run it ended
         reset();
         return true;
       }
@@ -825,9 +827,13 @@
     var queued = 0; // a reply sent while the refusal is being read
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      window.clearTimeout(queued); // one reply, whichever way it comes
       if (replay && replay.refusing()) { // the refusal beat holds for a click or Enter too: the reply goes once it has been read
-        window.clearTimeout(queued);
-        queued = window.setTimeout(function () { form.dispatchEvent(new Event('submit', { cancelable: true })); }, 150);
+        queued = window.setTimeout(function () {
+          if (document.body.classList.contains('stage')) $('console').scrollIntoView({ block: 'nearest', behavior: reduced ? 'auto' : 'smooth' }); // where it plays
+          queuedAt = Date.now();
+          form.dispatchEvent(new Event('submit', { cancelable: true }));
+        }, 150);
         return;
       }
       reply(input.value.trim());
@@ -1067,6 +1073,15 @@
     function edge(scene) {
       return window.innerHeight - (goesOn(scene) ? FADE : 0);
     }
+    // the page (not stage mode) keeps the reader's place too: the scene at the top and how far into it, as a fraction
+    var anchor = null;
+    var size = window.innerWidth + 'x' + window.innerHeight;
+    window.addEventListener('scroll', function () {
+      if (staged() || resizing || size !== window.innerWidth + 'x' + window.innerHeight) return; // a reflow's scroll is not the reader's
+      var scene = currentScene();
+      var box = scene.getBoundingClientRect();
+      anchor = { scene: scene, part: (HEAD - box.top) / box.height };
+    }, { passive: true });
     var settle = 0;
     window.addEventListener('resize', function () {
       resizing = true;
@@ -1089,6 +1104,11 @@
           }
           holding = Date.now() + 400;
         }
+        if (!staged() && anchor) { // back to the same part of the same scene, whatever the reflow did
+          var box = anchor.scene.getBoundingClientRect();
+          window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
+        }
+        size = window.innerWidth + 'x' + window.innerHeight;
         resizing = false;
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
@@ -1099,6 +1119,7 @@
       var scene = target || currentScene();
       shown = scene;
       into = 0;
+      anchor = null; // the page's own place is taken again once it is scrolled
       document.body.classList.toggle('stage', on);
       stageKey.setAttribute('aria-pressed', on ? 'true' : 'false');
       stageKey.textContent = t(on ? 'stageOn' : 'stage');
