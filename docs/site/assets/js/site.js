@@ -407,6 +407,18 @@
       waiting: function () { return rows.some(function (row) { return row.state === 'waiting'; }); },
       stage: function (on) { art.setMarkScale(on ? 1.15 : 1); }
     };
+    // paper shows where the run stops, as the page without script does: every scenario with gtaw's final verdict
+    function settle() {
+      timers.forEach(window.clearTimeout);
+      timers = [];
+      rows.forEach(function (row, i) {
+        var end = row.end === 'passed' ? 'passed' : 'pinned';
+        if (row.state !== end) move(i, end);
+      });
+    }
+    window.addEventListener('beforeprint', settle);
+    var printing = window.matchMedia && window.matchMedia('print');
+    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { if (event.matches) settle(); });
     run();
   }
 
@@ -431,6 +443,7 @@
     var next = 0;
     var playing = false;
     var queuedAt = 0; // when a reply held back by the refusal beat went
+    var resetAt = 0; // when Replay last reset the run
     var timers = [];
     var lock = {};
     var scenarios = {};
@@ -590,7 +603,10 @@
         key.firstChild.nodeValue = t('replayAgain') + ' ';
         showEvidence();
         window.dispatchEvent(new Event('scroll')); // the scene grew: the header and the foot fade look again
-        if (!document.body.classList.contains('stage') && document.activeElement === document.body) key.focus({ preventScroll: true }); // Enter runs it again
+        var box = key.getBoundingClientRect(); // the reader was replying with the key and still sees it: Enter runs it again
+        var inView = box.top >= 56 && box.bottom <= window.innerHeight; // in full view, not under the header
+        if (keyed && !document.body.classList.contains('stage') && document.activeElement === document.body && inView) key.focus({ preventScroll: true });
+        else if (document.activeElement === key && !inView) key.blur(); // a hidden Replay must not take the next Enter
         return;
       }
       setPen('you');
@@ -632,16 +648,21 @@
       timers.push(later(delay, ready));
     }
 
+    var PLAIN_OK = /^\s*(?:ok|okay|\u597d\u7684|\u597d|\u786e\u8ba4|\u78ba\u8a8d|\u540c\u610f)[\s,\uff0c;\uff1b\u3002.!\uff01]*$/i;
     function reply(text) {
       if (playing) return false;
       if (next >= beats.length) {
         if (Date.now() - queuedAt < 800) return false; // a click meant for the held reply does not wipe the run it ended
         reset();
+        resetAt = Date.now();
         return true;
       }
+      if (Date.now() - resetAt < 400) return false; // the second click of a double click on Replay does not reply
       var expected = beats[next].reply;
       // gtaw takes a flow's id where it took its number: so does the replay
       var same = /^\d+$/.test(expected) && text === (RUN.meta && RUN.meta.flow);
+      // and every reply it reads as a plain OK (AnswerParser.PLAIN_OK): okay and the Chinese aliases, with trailing punctuation
+      if (/^ok$/i.test(expected) && PLAIN_OK.test(text)) same = true;
       if (text && !same && text.toLowerCase() !== expected.toLowerCase()) {
         hint.textContent = t('replyHintWrong', { reply: expected });
         shake(form);
@@ -663,6 +684,7 @@
       $('evidence').hidden = true;
       rows.forEach(function (row, i) { move(i, 'blank'); });
       ready();
+      window.dispatchEvent(new Event('scroll')); // the scene shrank: the page's place is taken anew
     }
 
     /** A ticket: the scenario with its locked values punched in. They can be typed over; they do not stay changed. */
@@ -826,8 +848,14 @@
     }
 
     var queued = 0; // a reply sent while the refusal is being read
+    var keyed = false; // the last reply came from the reply key or the field
+    // a held-down Enter sends one reply, or runs a finished replay again once: each reply takes a fresh press
+    form.addEventListener('keydown', function (event) {
+      if (event.repeat && event.key === 'Enter') event.preventDefault(); // a held Enter does not play the recording on
+    });
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      keyed = document.activeElement === key || document.activeElement === input;
       if (queued) queuedAt = Date.now(); // a reply that replaces a held one counts as it: the next click does not reset
       window.clearTimeout(queued); // one reply, whichever way it comes
       queued = 0;
@@ -949,7 +977,7 @@
           entry.target.classList.add('in');
           reveal.unobserve(entry.target);
         });
-      }, { threshold: 0.15 });
+      }, { threshold: 0, rootMargin: '0px 0px -40px 0px' }); // a block shows once it clears the foot fade; a block taller than the screen as soon as it comes in
       all('.reveal, .kin').forEach(function (node) { reveal.observe(node); });
     } else {
       all('.reveal').forEach(function (node) { node.classList.add('in'); });
@@ -1077,27 +1105,38 @@
     function edge(scene) {
       return window.innerHeight - (goesOn(scene) ? FADE : 0);
     }
-    // the page (not stage mode) keeps the reader's place too: the scene at the top and how far into it, as a fraction
-    // the page keeps the reader's place through a reflow; a small height change (a phone's address bar) is left alone
+    // the page (not stage mode) keeps the reader's place through a resize: the scene under the header and how far into
+    // it, as a fraction, taken at a known window size. Any change of size reflows the page (its sections are sized in vh
+    // too), so the place is put back, unless the reader was scrolling while the size changed (a phone's address bar)
     var anchor = null;
-    var width = window.innerWidth;
-    var height = window.innerHeight;
-    function reflowed() { // the page's own lengths changed: a new width, or a height change bigger than an address bar's
-      return width !== window.innerWidth || Math.abs(height - window.innerHeight) > 120;
-    }
+    function resized() { return anchor && (anchor.w !== window.innerWidth || anchor.h !== window.innerHeight); }
     var restored = 0; // when the page last put itself back: that scroll is not the reader's
-    window.addEventListener('scroll', function () {
-      if (staged() || reflowed() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+    var scrolledAt = 0; // when the reader last scrolled by hand
+    var SCROLL_KEYS = /^(ArrowUp|ArrowDown|PageUp|PageDown|Home|End| )$/;
+    function byHand(event) { // a zoom (Ctrl+wheel, a pinch, Ctrl+=) and a bare modifier key are not the reader scrolling
+      if (event.ctrlKey || event.metaKey || event.altKey) return false;
+      return event.type !== 'keydown' || SCROLL_KEYS.test(event.key);
+    }
+    ['wheel', 'touchmove', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, function (event) { if (byHand(event)) scrolledAt = Date.now(); }, { passive: true });
+    });
+    function mark() { // take the reader's place where the page is now
       var scene = scenes.filter(function (each) { // the scene under the header, not the one at mid-screen
         var box = each.getBoundingClientRect();
         return box.top <= HEAD && box.bottom > HEAD;
       })[0];
       if (!scene) return;
       var box = scene.getBoundingClientRect();
-      anchor = { scene: scene, part: (HEAD - box.top) / box.height };
+      anchor = { scene: scene, part: (HEAD - box.top) / box.height, w: window.innerWidth, h: window.innerHeight };
+    }
+    window.addEventListener('scroll', function () {
+      if (staged() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      mark();
     }, { passive: true });
+    var resizedAt = 0; // when the current run of resize events began
     var settle = 0;
     window.addEventListener('resize', function () {
+      if (!resizing) resizedAt = Date.now();
       resizing = true;
       window.clearTimeout(settle);
       settle = window.setTimeout(function () {
@@ -1118,13 +1157,15 @@
           }
           holding = Date.now() + 400;
         }
-        if (!staged() && anchor && reflowed()) { // back to the same part of the same scene after a reflow
-          var box = anchor.scene.getBoundingClientRect();
-          restored = Date.now();
-          window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
+        if (!staged() && resized()) {
+          if (scrolledAt < resizedAt - 100) { // back to the same part of the same scene after a reflow
+            var box = anchor.scene.getBoundingClientRect();
+            restored = Date.now();
+            window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
+            anchor.w = window.innerWidth;
+            anchor.h = window.innerHeight;
+          } else mark(); // the reader moved meanwhile: their new place is the place
         }
-        width = window.innerWidth;
-        height = window.innerHeight;
         resizing = false;
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
@@ -1191,8 +1232,10 @@
       var scene = currentScene();
       var id = scene.id;
       if ((id === 'title' || id === 'ledger') && board && board.running()) return board.hurry();
-      if ((id === 'title' || id === 'ledger') && board && board.waiting()) {
-        var item = scene.querySelector('.sheet-desk .desk-item'); // OK and its note: what the beat is about
+      var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
+      // a stacked title puts the question under its figure: the steps go down to it before the answer is given
+      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight;
+      if ((id === 'title' || id === 'ledger') && board && board.waiting() && !unasked) {
         // within a screen it comes up; further down (a stacked ledger) the rows on screen take their stamps where they are
         if (id === 'ledger' && item.getBoundingClientRect().top < 2 * window.innerHeight - HEAD) show(item);
         return board.ok();
@@ -1289,6 +1332,20 @@
       }
       return window.scrollBy({ top: to, behavior: smooth });
     }
+    /**
+     * The block a point of a scene belongs to, for stepping: a cell of a row stacked as a card (the ledger on a narrow
+     * screen) counts as its whole card. withHeads: a sheet's header strip counts as a block too.
+     */
+    function blockAt(hit, scene, withHeads) {
+      if (!hit || !scene.contains(hit)) return null;
+      var row = hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console' + (withHeads ? ', .sheet-top' : ''));
+      if (row && row.tagName === 'TD' && window.getComputedStyle(row.parentNode).display === 'grid') row = row.parentNode;
+      // a step of the start is its label and its command: one block, so the label never goes up without its command
+      if (row && row.parentNode.closest('.steps li')) row = row.parentNode.closest('.steps li');
+      // stacked one above the other (a narrow stage), a role or the title's figure is a card: its padding counts
+      if (!row && window.innerWidth <= 1040) row = hit.closest('.role, .art');
+      return row;
+    }
     /** A block's top and bottom as painted: a rotated stamp or a chip in it can reach past its box. */
     function extent(row) {
       var box = row.getBoundingClientRect();
@@ -1322,7 +1379,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2].forEach(function (dy) { // -24: a block whose shadow alone crosses the line
           var cut = under(window.innerWidth * x, HEAD + dy + step, scene);
-          var row = cut && scene.contains(cut) ? cut.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console') : null;
+          var row = blockAt(cut, scene, true);
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           var end = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0); // its shadow counts
@@ -1356,7 +1413,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2, 14, 26].forEach(function (dy) {
           var hit = under(window.innerWidth * x, line + dy, scene);
-          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console') : null;
+          var row = blockAt(hit, scene, true);
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           // a headline's underline is drawn below its box (the Chinese em): count it in
@@ -1383,7 +1440,11 @@
         }
         return to;
       }
-      if (short && step - short >= 60) return step - short;
+      if (short && step - short >= 60) {
+        var back = step - short; // a block that ends just above the one that now starts the screen goes up whole
+        var crumb = sliver(scene, HEAD + back);
+        return crumb && crumb <= 12 ? back + crumb : back;
+      }
       if (cutBottom && cutBottom - line <= room) { // or goes past it whole
         var past = step + Math.ceil(cutBottom - line);
         var tail = sliver(scene, HEAD + past); // and leaves nothing else, in another column, cut under the header
@@ -1398,7 +1459,7 @@
       [0.25, 0.5, 0.75].forEach(function (x) {
         [-24, -2, 2].forEach(function (dy) {
           var hit = under(window.innerWidth * x, line + dy, scene);
-          var row = hit && scene.contains(hit) ? hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console, .sheet-top') : null;
+          var row = blockAt(hit, scene, true);
           if (!row || !scene.contains(row)) return;
           var box = extent(row);
           var bottom = box.bottom + (/\b(console|ticket)\b/.test(row.className) ? 28 : 0);

@@ -44,7 +44,7 @@
     <div class="hero-copy">
       <p class="eyebrow">gta — generic testing agent — 面向用 Spring 构建的 Java 服务</p>
       <h1 data-kinetic><span class="nb">AI 写测试。</span><em>但不给自己打分。</em></h1>
-      <p class="lede">模型为你的服务编写回归测试和集成测试。<b>gtaw</b> 是一个确定性的裁判，内部没有模型：它对照经人批准的期望值运行这些测试，并把期望值锁定。在这里，没有什么能自己说自己是绿的。</p>
+      <p class="lede">模型为你的服务编写回归测试和集成测试。<b>gtaw</b> 是一个确定性的裁判，内部没有模型：它对照经人批准的期望值运行<span class="nb">这些测试，</span>并把期望值锁定。在这里，没有什么能自己说自己是绿的。</p>
       <div class="desk needs-js">
         <div class="desk-item">
           <button class="key key-ok" data-key="ok" type="button" disabled>OK <kbd>⏎</kbd></button>
@@ -154,7 +154,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
   <div class="wrap">
     <p class="eyebrow">02 — 核心想法</p>
     <h2 data-kinetic>三方，<em class="nb">各司其职。</em></h2>
-    <p class="lede">银行把这叫做经办与复核：录入的人，永远不是批准的人。gta 把这条规矩用在测试上。</p>
+    <p class="lede">银行把这叫做经办与复核：录入的人，永远不是<span class="nb">批准的人。</span>gta 把这条规矩用在测试上。</p>
   </div>
   <div data-stop class="roles">
     <article class="role role-ai reveal">
@@ -217,7 +217,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
     <p class="lede">这是在借贷示例上真实运行 gtaw 的录制：流程 <code>borrow.book</code>，从 <code>/gta</code> 到标注一个缺陷，gtaw 的输出语言设为中文（<code>output.language: zh-CN</code>）。agent 由脚本扮演。gtaw 的回应按录制原样呈现；“把 brief 交给”这类行是对其 JSON 输出的概括，一次性令牌已省略。请坐到“人”的位置上。</p>
     <div class="loop needs-js">
       <div class="console" id="console">
-        <div class="console-bar"><span>对话 · lending-service</span><span class="pen" id="pen"></span></div>
+        <div class="console-bar"><span><span class="bar-kind">对话 · </span>lending-service</span><span class="pen" id="pen"></span></div>
         <div class="console-log" id="log" tabindex="0" role="log" aria-label="录制的对话"></div>
         <form class="console-in" id="reply-form" autocomplete="off">
           <span class="prompt" aria-hidden="true">›</span>

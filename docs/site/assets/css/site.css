@@ -137,7 +137,7 @@ h3 { font-size: calc(27px * var(--scale)); line-height: 1.15; letter-spacing: -0
 .tag { margin: 10px 0 0; font: 500 calc(11.5px * var(--scale)) / 1.5 var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 :lang(zh-CN) { --serif: "Source Serif 4", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif; }
 :lang(zh-CN) em, :lang(zh-CN) .st, :lang(zh-CN) .tab, :lang(zh-CN) figcaption { font-style: normal; }
-:lang(zh-CN) h1, :lang(zh-CN) h2, :lang(zh-CN) .role-verb { font-family: "Noto Serif SC Head", "Source Serif 4", "Songti SC", "STSong", serif; font-weight: 600; letter-spacing: 0.01em; font-feature-settings: "palt" 1; }
+:lang(zh-CN) h1, :lang(zh-CN) h2, :lang(zh-CN) .role-verb { font-family: "Noto Serif SC Head", "Source Serif 4", "Songti SC", "STSong", serif; font-weight: 600; letter-spacing: 0.01em; }
 :lang(zh-CN) h1 em, :lang(zh-CN) h2 em { text-decoration: underline 0.07em var(--yellow); text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
 :lang(zh-CN) .start-scene h2 em { text-decoration-color: var(--ink); }
 :lang(zh-CN) h1 em .kw, :lang(zh-CN) h2 em .kw { padding-bottom: 0.36em; margin-bottom: -0.36em; }
@@ -746,6 +746,8 @@ body.stage .help-card { width: min(600px, 100%); }
    sideways it comes after the console, where the next steps bring it up with the tickets */
 @media (max-width: 1040px) and (min-height: 600px) {
   .rail-board { order: -1; position: sticky; top: 66px; z-index: 5; }
+  /* the gap above it is paper too: the console scrolling under it never shows a cut line there */
+  .rail-board::before { content: ""; position: absolute; left: -2px; right: -2px; bottom: 100%; height: 11px; background: var(--grain), var(--paper); }
 }
 @media (max-width: 700px) {
   body { font-size: 16.5px; }
@@ -801,7 +803,7 @@ body.stage .help-card { width: min(600px, 100%); }
   .shape-blob::after, .shape-square::after { border-color: #000 !important; }
   .ns-word::after { transform: none; }
   .art { display: none; }
-  .standing, .lane, .role, .ticket, .reads li, .steps li, pre, tr, .foot { break-inside: avoid; }
+  .standing, .lane, .role, .ticket, .reads li, .steps li, .safety-list li, h1, h2, h3, pre, tr, .foot { break-inside: avoid; }
   .eyebrow, h2, h3, .standing-title { break-after: avoid; }
   .timetable-wrap, .ledger-wrap { overflow: visible; }
   .timetable td, .ledger td { white-space: normal; }
@@ -888,8 +890,62 @@ body.stage:lang(zh-CN) .covers-scene .timetable-wrap { margin-top: 36px; }
 @media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 1079px) {
   body.stage:lang(en) #covers h2 { font-size: min(5.4vw, 8.6vh); }
   body.stage:lang(en) #covers h2 em { display: block; }
+  body.stage:lang(en) #covers .timetable-wrap { margin-top: 28px; } /* the two-line headline takes no extra step */
 }
 /* the empty ticket's note breaks into even lines, not a word or two left alone */
 body.stage .slot { text-wrap: balance; }
 /* the Chinese note breaks between clauses, not inside one */
 body.stage:lang(zh-CN) .slot { word-break: keep-all; }
+/* above 1080p and below the large-room layout, the covers headline keeps its two halves */
+@media (min-width: 1921px) and (max-width: 2199px) and (min-height: 821px) {
+  body.stage:lang(en) #covers > .wrap { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  body.stage:lang(en) #covers h2 { font-size: min(5.6vw, 107.52px); }
+  body.stage:lang(en) #covers h2 em { display: block; }
+}
+/* a 1080p laptop at 125 % (1536x864) and other short laptop stages: problem, roles and safety stay one slide each */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 880px) {
+  body.stage:lang(en) #problem .lede { font-size: calc(18px * var(--scale)); }
+  body.stage #problem .lane p { margin-bottom: 0; }
+  body.stage .role-verb { font-size: min(6.3vw, 8.2vh); }
+  body.stage .role-shape { height: 52px; }
+  body.stage .roles { margin-top: 16px; }
+  body.stage .safety-list { margin-top: 20px; }
+  body.stage .standing { margin-top: 14px; padding-top: 16px; padding-bottom: 16px; }
+}
+
+/* a 1080p window at 125 % (1500x821): every scene is one slide again; the last ticket's pin line gives way to fit */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 850px) {
+  body.stage h2 { font-size: min(clamp(48px, 7vw, 112px), 8.8vh); }
+  body.stage:lang(en) #problem h2 { font-size: min(4.6vw, 8.8vh); }
+  body.stage:lang(en) #problem .lede { font-size: calc(17px * var(--scale)); }
+  body.stage #problem .code:not(.small) { margin-top: 10px; }
+  body.stage #problem .lane .code.small { margin-top: 12px; margin-bottom: 12px; }
+  body.stage #problem .lane p:not(.lane-label):not(.lane-end):not(.tag) { font-size: calc(16.5px * var(--scale)); line-height: 1.5; }
+  body.stage #problem .versus { margin-top: 12px; }
+  body.stage #problem .lane { padding-top: 16px; padding-bottom: 12px; }
+  body.stage #problem .strip { margin-top: 12px; }
+  body.stage .ledger:not(.ledger-mini) td { height: 30px; padding-top: 2px; padding-bottom: 2px; }
+  body.stage .role-verb { font-size: min(6.3vw, 7.6vh); }
+  body.stage .ns-word { font-size: min(8.4vw, 9.6vh); }
+  body.stage .standing-grid p { line-height: 1.42; }
+  body.stage .standing { margin-top: 12px; }
+  body.stage .timetable td { padding-top: 1px; padding-bottom: 1px; }
+  body.stage:lang(en) #covers .timetable-wrap { margin-top: 20px; }
+  body.stage .also { margin-top: 14px; }
+  body.stage .also-not { max-width: none; margin-top: 12px; }
+  body.stage .ticket:last-child .ticket-pin { display: none; }
+}
+/* a portrait screen: the evidence card stays below the replay's end screen */
+@media (min-height: 1800px) { body.stage .evidence { margin-top: 160px; } }
+/* a stacked stage wide enough for two: the twelve verdicts as two columns of cards, so the board reads as one sheet */
+@media (min-width: 700px) and (max-width: 1040px) {
+  body.stage .ledger:not(.ledger-mini), body.stage .ledger:not(.ledger-mini) tbody { display: block; }
+  body.stage .ledger:not(.ledger-mini) tbody { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.stage .ledger:not(.ledger-mini) tr:nth-child(even) { border-left: 1px solid var(--rule); }
+}
+/* a phone: the console's bar keeps the service and gtaw's state on one line each, without the "chat" kind */
+@media (max-width: 480px) {
+  .console-bar { padding: 12px 16px; font-size: 10.5px; letter-spacing: 0.06em; }
+  .console-bar > span:first-child { white-space: nowrap; }
+  .bar-kind { display: none; }
+}
