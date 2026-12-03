@@ -891,3 +891,5 @@ body.stage:lang(zh-CN) .covers-scene .timetable-wrap { margin-top: 36px; }
 }
 /* the empty ticket's note breaks into even lines, not a word or two left alone */
 body.stage .slot { text-wrap: balance; }
+/* the Chinese note breaks between clauses, not inside one */
+body.stage:lang(zh-CN) .slot { word-break: keep-all; }
