@@ -910,3 +910,28 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
   body.stage .safety-list { margin-top: 20px; }
   body.stage .standing { margin-top: 14px; padding-top: 16px; padding-bottom: 16px; }
 }
+
+/* a 1080p window at 125 % (1500x821): every scene is one slide again; the last ticket's pin line gives way to fit */
+@media (min-width: 1201px) and (max-width: 1700px) and (min-height: 821px) and (max-height: 850px) {
+  body.stage h2 { font-size: min(clamp(48px, 7vw, 112px), 8.8vh); }
+  body.stage:lang(en) #problem h2 { font-size: min(4.6vw, 8.8vh); }
+  body.stage:lang(en) #problem .lede { font-size: calc(17px * var(--scale)); }
+  body.stage #problem .code:not(.small) { margin-top: 10px; }
+  body.stage #problem .lane .code.small { margin-top: 12px; margin-bottom: 12px; }
+  body.stage #problem .lane p:not(.lane-label):not(.lane-end):not(.tag) { font-size: calc(16.5px * var(--scale)); line-height: 1.5; }
+  body.stage #problem .versus { margin-top: 12px; }
+  body.stage #problem .lane { padding-top: 16px; padding-bottom: 12px; }
+  body.stage #problem .strip { margin-top: 12px; }
+  body.stage .ledger:not(.ledger-mini) td { height: 30px; padding-top: 2px; padding-bottom: 2px; }
+  body.stage .role-verb { font-size: min(6.3vw, 7.6vh); }
+  body.stage .ns-word { font-size: min(8.4vw, 9.6vh); }
+  body.stage .standing-grid p { line-height: 1.42; }
+  body.stage .standing { margin-top: 12px; }
+  body.stage .timetable td { padding-top: 1px; padding-bottom: 1px; }
+  body.stage:lang(en) #covers .timetable-wrap { margin-top: 20px; }
+  body.stage .also { margin-top: 14px; }
+  body.stage .also-not { max-width: none; margin-top: 12px; }
+  body.stage .ticket:last-child .ticket-pin { display: none; }
+}
+/* a portrait screen: the evidence card stays below the replay's end screen */
+@media (min-height: 1800px) { body.stage .evidence { margin-top: 160px; } }

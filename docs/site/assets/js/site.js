@@ -962,7 +962,7 @@
           entry.target.classList.add('in');
           reveal.unobserve(entry.target);
         });
-      }, { threshold: 0.15 });
+      }, { threshold: 0, rootMargin: '0px 0px -40px 0px' }); // a block shows once it clears the foot fade; a block taller than the screen as soon as it comes in
       all('.reveal, .kin').forEach(function (node) { reveal.observe(node); });
     } else {
       all('.reveal').forEach(function (node) { node.classList.add('in'); });
@@ -1323,6 +1323,8 @@
       if (!hit || !scene.contains(hit)) return null;
       var row = hit.closest('td, tr, li, p, h1, h2, h3, pre, figcaption, .strip, .role-shape, .ticket, .console-in, .console' + (withHeads ? ', .sheet-top' : ''));
       if (row && row.tagName === 'TD' && window.getComputedStyle(row.parentNode).display === 'grid') row = row.parentNode;
+      // stacked one above the other (a narrow stage), a role or the title's figure is a card: its padding counts
+      if (!row && window.innerWidth <= 1040) row = hit.closest('.role, .art');
       return row;
     }
     /** A block's top and bottom as painted: a rotated stamp or a chip in it can reach past its box. */
