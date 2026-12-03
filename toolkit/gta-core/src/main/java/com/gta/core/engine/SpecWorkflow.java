@@ -277,13 +277,23 @@ final class SpecWorkflow {
                 .setHeader("status", "approved")
                 .appendRecord(approval)
                 .text();
-        writeSpec(specPath, updated);
-        List<String> files = new ArrayList<>(List.of(paths.rel(specPath)));
-        if (Files.exists(paths.incidents(p.flowId))) {
-            files.add(paths.rel(paths.incidents(p.flowId))); // the incident report the spec cites
+        // gtaw's own writes, undone when the commit fails: approving again must not record a second approval
+        Map<Path, String> before = new LinkedHashMap<>();
+        for (Path f : List.of(specPath, snapshotPath(p.flowId), paths.cases(p.flowId), paths.casesIndex())) {
+            before.put(f, ItemCommitter.readIfExists(f));
         }
-        files.addAll(ctx.cases.afterApproval(p.flowId)); // the ledger is committed with the approval it follows
-        ctx.commit(files, "docs(spec): " + p.flowId + " " + p.rev + " approved\n\nGta-Approval: " + text);
+        try {
+            writeSpec(specPath, updated);
+            List<String> files = new ArrayList<>(List.of(paths.rel(specPath)));
+            if (Files.exists(paths.incidents(p.flowId))) {
+                files.add(paths.rel(paths.incidents(p.flowId))); // the incident report the spec cites
+            }
+            files.addAll(ctx.cases.afterApproval(p.flowId)); // the ledger is committed with the approval it follows
+            ctx.commit(files, "docs(spec): " + p.flowId + " " + p.rev + " approved\n\nGta-Approval: " + text);
+        } catch (GtaException e) {
+            before.forEach(ItemCommitter::restore);
+            throw e;
+        }
         st.newConfirmations.add(p.flowId + "@" + p.rev + " approved: \"" + text + "\"");
         st.event(false, "ev.spec.approved", p.flowId, p.rev);
         st.pending = null;

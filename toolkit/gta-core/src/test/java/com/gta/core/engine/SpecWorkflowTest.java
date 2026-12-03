@@ -203,6 +203,24 @@ class SpecWorkflowTest {
     }
 
     @Test
+    void shouldUndoTheApprovalWhenItsCommitFails() throws Exception {
+        Files.writeString(paths.spec(FLOW), scripted());
+        engine().submitSpec(FLOW, token);
+        engine().next(null, null, null, false);
+        engine().answer("R1: 1A");
+        git("config", "user.name", ""); // git refuses to commit without an identity
+        String shown = Files.readString(paths.spec(FLOW));
+
+        assertThrows(GtaException.class, () -> engine().answer("approve " + FLOW + "@R2"));
+
+        assertEquals(shown, Files.readString(paths.spec(FLOW)), "the spec is as it was shown");
+        git("config", "user.name", "t");
+        engine().answer("approve " + FLOW + "@R2");
+        String approved = Files.readString(paths.spec(FLOW));
+        assertEquals(1, approved.split("approval rev=", -1).length - 1, "one approval record: " + approved);
+    }
+
+    @Test
     void shouldReturnLintIssuesAndEscalateAfterTheSubmissionBudget() throws Exception {
         String broken = scripted().replace("SHALL store it", "stores it");
 
