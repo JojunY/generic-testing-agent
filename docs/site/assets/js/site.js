@@ -590,7 +590,9 @@
         key.firstChild.nodeValue = t('replayAgain') + ' ';
         showEvidence();
         window.dispatchEvent(new Event('scroll')); // the scene grew: the header and the foot fade look again
-        if (!document.body.classList.contains('stage') && document.activeElement === document.body) key.focus({ preventScroll: true }); // Enter runs it again
+        var box = key.getBoundingClientRect(); // the reader was replying with the key and still sees it: Enter runs it again
+        if (keyed && !document.body.classList.contains('stage') && document.activeElement === document.body
+          && box.bottom > 0 && box.top < window.innerHeight) key.focus({ preventScroll: true });
         return;
       }
       setPen('you');
@@ -663,6 +665,7 @@
       $('evidence').hidden = true;
       rows.forEach(function (row, i) { move(i, 'blank'); });
       ready();
+      window.dispatchEvent(new Event('scroll')); // the scene shrank: the page's place is taken anew
     }
 
     /** A ticket: the scenario with its locked values punched in. They can be typed over; they do not stay changed. */
@@ -826,8 +829,14 @@
     }
 
     var queued = 0; // a reply sent while the refusal is being read
+    var keyed = false; // the last reply came from the reply key or the field
+    // a held-down Enter does not run a finished replay again: Replay takes a fresh press
+    form.addEventListener('keydown', function (event) {
+      if (event.repeat && event.key === 'Enter' && next >= beats.length) event.preventDefault();
+    });
     form.addEventListener('submit', function (event) {
       event.preventDefault();
+      keyed = document.activeElement === key || document.activeElement === input;
       if (queued) queuedAt = Date.now(); // a reply that replaces a held one counts as it: the next click does not reset
       window.clearTimeout(queued); // one reply, whichever way it comes
       queued = 0;
@@ -1077,27 +1086,33 @@
     function edge(scene) {
       return window.innerHeight - (goesOn(scene) ? FADE : 0);
     }
-    // the page (not stage mode) keeps the reader's place too: the scene at the top and how far into it, as a fraction
-    // the page keeps the reader's place through a reflow; a small height change (a phone's address bar) is left alone
+    // the page (not stage mode) keeps the reader's place through a resize: the scene under the header and how far into
+    // it, as a fraction, taken at a known window size. Any change of size reflows the page (its sections are sized in vh
+    // too), so the place is put back, unless the reader was scrolling while the size changed (a phone's address bar)
     var anchor = null;
-    var width = window.innerWidth;
-    var height = window.innerHeight;
-    function reflowed() { // the page's own lengths changed: a new width, or a height change bigger than an address bar's
-      return width !== window.innerWidth || Math.abs(height - window.innerHeight) > 120;
-    }
+    function resized() { return anchor && (anchor.w !== window.innerWidth || anchor.h !== window.innerHeight); }
     var restored = 0; // when the page last put itself back: that scroll is not the reader's
-    window.addEventListener('scroll', function () {
-      if (staged() || reflowed() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+    var scrolledAt = 0; // when the reader last scrolled by hand
+    ['wheel', 'touchmove', 'keydown'].forEach(function (type) {
+      window.addEventListener(type, function () { scrolledAt = Date.now(); }, { passive: true });
+    });
+    function mark() { // take the reader's place where the page is now
       var scene = scenes.filter(function (each) { // the scene under the header, not the one at mid-screen
         var box = each.getBoundingClientRect();
         return box.top <= HEAD && box.bottom > HEAD;
       })[0];
       if (!scene) return;
       var box = scene.getBoundingClientRect();
-      anchor = { scene: scene, part: (HEAD - box.top) / box.height };
+      anchor = { scene: scene, part: (HEAD - box.top) / box.height, w: window.innerWidth, h: window.innerHeight };
+    }
+    window.addEventListener('scroll', function () {
+      if (staged() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      mark();
     }, { passive: true });
+    var resizedAt = 0; // when the current run of resize events began
     var settle = 0;
     window.addEventListener('resize', function () {
+      if (!resizing) resizedAt = Date.now();
       resizing = true;
       window.clearTimeout(settle);
       settle = window.setTimeout(function () {
@@ -1118,13 +1133,15 @@
           }
           holding = Date.now() + 400;
         }
-        if (!staged() && anchor && reflowed()) { // back to the same part of the same scene after a reflow
-          var box = anchor.scene.getBoundingClientRect();
-          restored = Date.now();
-          window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
+        if (!staged() && resized()) {
+          if (scrolledAt < resizedAt - 100) { // back to the same part of the same scene after a reflow
+            var box = anchor.scene.getBoundingClientRect();
+            restored = Date.now();
+            window.scrollBy({ top: box.top - HEAD + anchor.part * box.height, behavior: 'instant' });
+            anchor.w = window.innerWidth;
+            anchor.h = window.innerHeight;
+          } else mark(); // the reader moved meanwhile: their new place is the place
         }
-        width = window.innerWidth;
-        height = window.innerHeight;
         resizing = false;
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
