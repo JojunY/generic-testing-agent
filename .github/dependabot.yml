@@ -11,6 +11,10 @@ updates:
       # Minor and patch updates, including security fixes, still arrive as pull requests.
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
+    groups:
+      # Jupiter and the platform are released together: one pull request keeps their versions in step
+      junit:
+        patterns: ["org.junit*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:

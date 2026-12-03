@@ -81,6 +81,15 @@ jobs:
           call gtaw.cmd no-such-command
           if not "%ERRORLEVEL%"=="20" exit /b 1
           gtaw.cmd --version
+      - name: gtaw.cmd at a drive root finds the service from a subfolder
+        shell: cmd
+        run: |
+          set GTA_CLI_JAR=%CD%\toolkit\gta-cli\target\gta-cli.jar
+          subst G: evals\fixtures\order-service || exit /b 1
+          cd /d G:\src
+          call ..\gtaw.cmd doctor > %RUNNER_TEMP%\doctor.json
+          type %RUNNER_TEMP%\doctor.json
+          findstr /c:"service-java" %RUNNER_TEMP%\doctor.json || exit /b 1
       - name: gtaw.cmd reports an unconfigured wrapper as JSON with the config exit code
         shell: pwsh
         run: |

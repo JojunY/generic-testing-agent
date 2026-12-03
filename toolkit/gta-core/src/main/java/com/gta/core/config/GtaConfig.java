@@ -1,7 +1,10 @@
 package com.gta.core.config;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.fasterxml.jackson.annotation.JsonSetter;
+import com.fasterxml.jackson.annotation.Nulls;
 import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gta.core.error.ErrorCode;
 import com.gta.core.error.GtaException;
 import com.gta.core.util.Json;
@@ -122,10 +125,14 @@ public class GtaConfig {
         return config;
     }
 
+    /** A {@code null} value keeps the default, as a missing key does ({@code "javaHomeEnv": null}). */
+    private static final ObjectMapper NULLS_KEEP_DEFAULTS =
+            Json.MAPPER.copy().setDefaultSetterInfo(JsonSetter.Value.forValueNulls(Nulls.SKIP));
+
     /** Unknown keys are errors: a typo such as "maxItemPerSession" must not silently fall back to the default. */
     private static GtaConfig readStrict(GtaPaths paths) {
         try {
-            return Json.MAPPER
+            return NULLS_KEEP_DEFAULTS
                     .readerFor(GtaConfig.class)
                     .with(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
                     .readValue(paths.config().toFile());

@@ -6,6 +6,8 @@ rem an inherited GTA_JAR must never stand in for the verified jar
 set "GTA_JAR="
 set "GTA_DIR=%~dp0"
 if "%GTA_DIR:~-1%"=="\" set "GTA_DIR=%GTA_DIR:~0,-1%"
+rem at a drive root "X:" alone would mean the current folder of drive X: keep it the root
+if "%GTA_DIR:~-1%"==":" set "GTA_DIR=%GTA_DIR%\."
 if defined GTA_CLI_JAR (
   set "GTA_JAR=%GTA_CLI_JAR%"
   goto run

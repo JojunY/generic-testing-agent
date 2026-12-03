@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -70,7 +71,16 @@ final class Triage {
         if ("naming-conflict".equals(p.type)) {
             msg = switch (letter) {
                 case "A" -> {
-                    s.sharesDeveloperFile = true;
+                    // every item of the class writes into the developer's file, and once gta's first test is in, its
+                    // @Tag("gta") hides the conflict from the next items
+                    for (PlanItem other : store.loadPlan()) {
+                        WorkState.ItemState o = st.items.get(other.id);
+                        if (o != null
+                                && Objects.equals(other.testClass, item.testClass)
+                                && Objects.equals(other.feature, item.feature)) {
+                            o.sharesDeveloperFile = true;
+                        }
+                    }
                     yield "gta will add its tests to "
                             + (item.feature != null ? item.feature : paths.testSourceRel(item.testClass));
                 }

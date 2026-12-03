@@ -47,6 +47,15 @@ public final class Git {
                     root + " is not a git work tree",
                     "Run gta inside the service repository (git init if it is new)");
         }
+        // git prints and reads some paths from the top of the work tree and others from the current folder: gta's
+        // paths match both only at the top (plan §15, multi-module repositories)
+        String prefix = git("rev-parse", "--show-prefix").output().trim();
+        if (!prefix.isEmpty()) {
+            throw new GtaException(
+                    ErrorCode.ENV_NOT_A_GIT_REPO,
+                    root + " is a subfolder (" + prefix + ") of a git work tree",
+                    "Install gta at the top of the repository and set build.module to the service module");
+        }
     }
 
     /** The current commit, or {@link #NO_COMMIT} when the branch has no commit yet. */

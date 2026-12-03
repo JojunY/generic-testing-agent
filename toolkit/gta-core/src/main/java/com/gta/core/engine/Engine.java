@@ -319,7 +319,7 @@ public final class Engine {
             return done("Flow " + flowId + " is " + spec.status() + "; nothing to do", null);
         }
         if (explainOnly) {
-            Map<String, Object> other = ServiceMode.MODE.equals(st.mode) ? moveOn(st, profile, base) : null;
+            Map<String, Object> other = moveOn(st, profile, base); // PR and service mode go on to their next flow
             if (other != null) {
                 return other; // the spec is the documentation; nothing to test in this phase
             }
@@ -345,9 +345,8 @@ public final class Engine {
             }
             return next.node();
         }
-        boolean flowDone = next.end() == ItemWorkflow.Dispatch.End.FLOW_DONE
-                || (ServiceMode.MODE.equals(st.mode) && next.end() == ItemWorkflow.Dispatch.End.FLOW_BLOCKED);
-        if (flowDone) {
+        // a blocked flow has nothing left this session either; flow mode has no next flow, so it ends the session
+        if (next.end() != ItemWorkflow.Dispatch.End.BUDGET) {
             Map<String, Object> other = moveOn(st, profile, base); // the next flow, in the same session
             if (other != null) {
                 return other;
