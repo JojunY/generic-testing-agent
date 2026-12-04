@@ -286,7 +286,7 @@
     function run() {
       timers.forEach(window.clearTimeout);
       timers = [];
-      rows.forEach(function (row, i) { move(i, 'blank'); });
+      rows.forEach(function (row, i) { row.answered = false; move(i, 'blank'); });
       rows.forEach(function (row, i) {
         at(700 + i * 70, function () { move(i, 'none'); });
       });
@@ -310,6 +310,7 @@
       var n = 0;
       rows.forEach(function (row, i) {
         if (row.state !== 'waiting') return;
+        row.answered = true; // the visitor's OK: kept even if a print cuts its stamps short
         timers.push(window.setTimeout(function () { move(i, 'pinned'); }, reduced ? 0 : n * 150));
         n++;
       });
@@ -424,7 +425,10 @@
       if (!before) return;
       var kept = before;
       before = null;
-      rows.forEach(function (row, i) { if (row.state !== kept[i]) move(i, kept[i]); });
+      rows.forEach(function (row, i) {
+        var was = kept[i] === 'waiting' && row.answered ? 'pinned' : kept[i]; // an OK already given stays given
+        if (row.state !== was) move(i, was);
+      });
       hurry(); // a scenario stopped on its way goes on to where it stops
     }
     window.addEventListener('beforeprint', settle);
@@ -1566,8 +1570,9 @@
         target.blur();
         typing = false;
       }
-      // a clicker's page keys never edit a line of text: they step the deck, and a refused reply stays to be fixed
-      if (typing && staged() && target.id === 'reply' && (event.key === 'PageDown' || event.key === 'PageUp')) {
+      // a clicker's page keys never edit a line of text (the reply, a ticket's value): they step the deck, and what
+      // was typed stays to be fixed
+      if (typing && staged() && target.tagName === 'INPUT' && (event.key === 'PageDown' || event.key === 'PageUp')) {
         target.blur();
         typing = false;
       }
