@@ -19,6 +19,7 @@ class IdsTest {
         assertEquals("borrow.book", Ids.withoutRepeatedDomain("borrow.book"), "nothing repeated");
         assertEquals("borrow.borrow", Ids.withoutRepeatedDomain("borrow.borrow"), "nothing would be left");
         assertEquals("payment.on-payment", Ids.withoutRepeatedDomain("payment.on-payment"), "a bare on says nothing");
+        assertEquals("payment.payment-on", Ids.withoutRepeatedDomain("payment.payment-on"), "nor a trailing one");
         assertEquals("stock-loan.book-stock", Ids.withoutRepeatedDomain("stock-loan.book-stock"), "only all words");
     }
 

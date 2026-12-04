@@ -93,12 +93,11 @@ public final class Ids {
         List<String> name = new ArrayList<>(List.of(flowId.substring(dot + 1).split("-")));
         for (int i = 0; i + domain.size() <= name.size(); i++) {
             if (name.subList(i, i + domain.size()).equals(domain)) {
-                if (name.size() == domain.size()
-                        || (name.size() == domain.size() + 1 && name.get(0).equals("on"))) {
+                name.subList(i, i + domain.size()).clear();
+                if (name.isEmpty() || name.equals(List.of("on"))) {
                     return flowId; // nothing left, or a listener's bare "on": payment.on-payment says more than
                     // payment.on
                 }
-                name.subList(i, i + domain.size()).clear();
                 if (!name.get(0).matches("[a-z].*")) {
                     return flowId; // search.search-2 must not become search.2: a flow name starts with a letter
                 }

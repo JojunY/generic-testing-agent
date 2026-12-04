@@ -197,11 +197,12 @@ class AssertionScannerTest {
                             {"id": 1}
                             \"\"\");
                         assertThat(response.count()).isEqualTo(3L);
+                        assertThat(response.flags()).isEqualTo(0xFF);
                     }
                 """);
 
         assertTrue(
-                o.tokens().containsAll(java.util.List.of("50.00", "201", "CREATED", "3")),
+                o.tokens().containsAll(java.util.List.of("50.00", "201", "CREATED", "3", "0xFF")),
                 o.tokens().toString());
         assertTrue(o.tokens().stream().anyMatch(t -> t.contains("\"id\": 1")), "text blocks are expected values");
         assertEquals(1, o.methods());
