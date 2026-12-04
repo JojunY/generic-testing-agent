@@ -61,6 +61,7 @@ code, kbd, pre { font-family: var(--mono); }
 :where(code, pre, kbd, .code, .punch, .chip, .console, .tab-body, .ledger, .timetable, .ticket, .eyebrow, .tag, .sheet-top, .stage-hud, .counter),
 :where(code, pre, kbd, .code, .punch, .chip, .console, .tab-body, .ledger, .timetable, .ticket, .eyebrow, .tag, .sheet-top, .stage-hud, .counter) * { font-variant-ligatures: none !important; font-feature-settings: "calt" 0, "liga" 0 !important; }
 code { font-size: 0.86em; background: rgba(22, 19, 15, 0.08); border-radius: 4px; padding: 0.08em 0.36em; }
+:is(p, li, figcaption) code { white-space: nowrap; } /* a chip in prose is one piece: it never breaks across lines */
 kbd { font-size: 0.8em; border: 1.5px solid currentColor; border-radius: 4px; padding: 0 0.4em; opacity: 0.75; }
 :focus-visible { outline: 2.5px solid var(--blue); outline-offset: 3px; border-radius: 3px; }
 .night :focus-visible, .console :focus-visible, .cmd :focus-visible, .foot :focus-visible, .top.on-night :focus-visible { outline-color: #8f9bff; }
@@ -962,3 +963,5 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
   .console-bar { gap: 8px; padding: 12px 12px; letter-spacing: 0.03em; }
   .console-bar .pen { gap: 6px; }
 }
+/* a stacked stage title ends with its desk: the room below keeps the next heading off the screen while OK is asked */
+@media (max-width: 1040px) { body.stage .hero { padding-bottom: 160px; } }

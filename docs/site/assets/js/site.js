@@ -1252,8 +1252,10 @@
         // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
         var desk = item.closest('.desk').getBoundingClientRect();
         var low = window.innerHeight - FADE;
-        var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading, on screen, stays whole
-        var lift = Math.min(desk.bottom - low + 16, desk.top - HEAD - 8, head.bottom > HEAD ? head.top - HEAD - 8 : Infinity);
+        var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading is never cut: it stays whole,
+        var lift = desk.bottom - low + 16; // or the lift takes it up out of view
+        if (head.bottom > HEAD && lift > head.top - HEAD - 8) lift = Math.max(lift, head.bottom - HEAD + 4);
+        lift = Math.min(lift, desk.top - HEAD - 8);
         if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
           lifts++;
           window.scrollBy({ top: lift, behavior: smooth });
