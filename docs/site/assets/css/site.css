@@ -972,3 +972,5 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
 @media (max-width: 1040px) { body.stage .timetable td:nth-child(2) { font-size: 12.5px; } }
 /* on a narrow stage the problem's method fits on its lines: nothing to scroll sideways while presenting */
 @media (max-width: 1040px) { body.stage #problem pre.code { font-size: min(18.125px, calc((100vw - 160px) / 48.5)); } }
+/* the narrowest phones: a code chip with spaces may wrap at them, rather than run out of its card */
+@media (max-width: 360px) { :is(p, li, figcaption) code { white-space: normal; } }

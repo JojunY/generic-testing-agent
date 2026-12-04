@@ -1056,10 +1056,15 @@
     said.setAttribute('role', 'status');
     document.body.appendChild(said);
     function copy(text, button, pre) {
+      function tell(label, ms) { // a copy again says so again: its label stays its full time, and is read out again
+        window.clearTimeout(button.timer);
+        button.textContent = label;
+        said.textContent = '';
+        window.setTimeout(function () { said.textContent = label; }, 50);
+        button.timer = window.setTimeout(function () { button.textContent = t('copy'); }, ms);
+      }
       function done() {
-        said.textContent = t('copied');
-        button.textContent = t('copied');
-        window.setTimeout(function () { button.textContent = t('copy'); }, 1400);
+        tell(t('copied'), 1400);
       }
       function fallback() {
         var area = el('textarea');
@@ -1078,13 +1083,12 @@
         document.body.removeChild(area);
         button.focus({ preventScroll: true });
         if (copied) return done();
-        var range = document.createRange();
-        range.selectNodeContents(pre.firstChild);
+        var range = document.createRange(); // the whole command, whatever its markup, without the button
+        range.setStart(pre, 0);
+        range.setEndBefore(button);
         window.getSelection().removeAllRanges();
         window.getSelection().addRange(range);
-        button.textContent = t('copyFailed');
-        said.textContent = t('copyFailed');
-        window.setTimeout(function () { button.textContent = t('copy'); }, 2600);
+        tell(t('copyFailed'), 2600);
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();
@@ -1203,9 +1207,28 @@
       if (board) board.stage(on);
       if (board && on && scene.id === 'title' && board.done()) board.run();
       if (!on) padded.splice(0).forEach(function (each) { each.style.paddingBottom = ''; });
+      address(scene);
       window.dispatchEvent(new Event('resize'));
       window.setTimeout(function () { scene.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 160);
     }
+    /**
+     * The address follows stage mode and, in it, the scene on screen: a reload comes back to both, where the browser
+     * would put the stage's scroll position back into the longer page. The page's own address is left alone.
+     */
+    function address(scene) {
+      addressed = scene;
+      if (!window.history.replaceState) return;
+      var search = window.location.search.replace(/^\?/, '').split('&').filter(function (part) {
+        return part && !/^stage(=|$)/.test(part);
+      });
+      if (staged()) search.unshift('stage');
+      var url = window.location.pathname + (search.length ? '?' + search.join('&') : '') + (staged() ? '#' + scene.id : window.location.hash);
+      if (url !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(window.history.state, '', url);
+    }
+    var addressed = null; // the scene the address names
+    window.addEventListener('scroll', function () {
+      if (staged() && !resizing && addressed !== currentScene()) address(currentScene());
+    }, { passive: true });
     function go(step) {
       var index = scenes.indexOf(currentScene()) + step;
       if (index < 0 || index >= scenes.length) return;
@@ -1248,6 +1271,9 @@
       presses++;
       var scene = currentScene();
       var id = scene.id;
+      // the first press in a scene drops the room an earlier pass gave its last stop: here, before the loop's first
+      // presses go to its replies, so a scene played again and again does not grow
+      if (Math.abs(scene.getBoundingClientRect().top - HEAD) < 4) scene.style.paddingBottom = '';
       if ((id === 'title' || id === 'ledger') && board && board.running()) return board.hurry();
       var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
       // a stacked title puts the question under its figure: the steps go down to it before the answer is given
@@ -1292,7 +1318,6 @@
           return replay.reply();
         }
       }
-      if (Math.abs(scene.getBoundingClientRect().top - HEAD) < 4) scene.style.paddingBottom = ''; // first press in it
       var height = edge(scene); // the screen's bottom, or the top of its foot fade
       var box = scene.getBoundingClientRect();
       var end = box.bottom - parseFloat(window.getComputedStyle(scene).paddingBottom); // the end of its content
