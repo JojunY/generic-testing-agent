@@ -134,6 +134,7 @@ class ImpactTest {
         Set<String> keys = Impact.changedConfigKeys(
                 g, new GtaPaths(root), base, List.of("src/main/resources/application.properties"));
 
-        assertEquals(Set.of("order.max-items"), keys, "Spring Boot reads .properties as Latin-1; greeting is unchanged");
+        assertEquals(
+                Set.of("order.max-items"), keys, "Spring Boot reads .properties as Latin-1; greeting is unchanged");
     }
 }
