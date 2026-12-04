@@ -1422,6 +1422,10 @@
           }
         });
       });
+      // the title's figure goes up to its foot, however much of it is left: its caption (the rest of the figure as a
+      // block) then starts the screen
+      var past = figure(scene, HEAD + step);
+      if (past) { bottom = box0 = Math.min(past, window.innerHeight - HEAD - step); heading = true; } // its foot is on screen: a few px at most
       // never more than a screen in one step: the shadow goes when there is room, the block itself must
       var most = window.innerHeight - HEAD - step;
       if (bottom > most) bottom = box0 <= most ? Math.max(box0, most) : 0;
@@ -1458,6 +1462,8 @@
           }
         });
       });
+      var past = figure(scene, line); // the title's figure goes up whole
+      if (past) return step + past + sliver(scene, line + past);
       // a block that the step would cut mid-way starts the screen instead: the step is shorter, nothing is skipped
       if (keep) { // the step must bring its target up: only a small nudge, whichever way is smaller
         var most = keep === true ? 40 : keep; // show() brings a target up: it may go on while the target's top stays
@@ -1484,6 +1490,16 @@
         if (past + tail - step <= room && !sliver(scene, HEAD + past + tail)) return past + tail;
       }
       return step + extra;
+    }
+    /**
+     * The title's figure, on screen down to its foot, is never left as a strip of colour under the header: how far past
+     * a line its foot is (what going there skips was just shown, its caption then starts the screen), or 0.
+     */
+    function figure(scene, line) {
+      var art = scene.querySelector('.art-stage');
+      if (!art) return 0;
+      var pic = art.getBoundingClientRect();
+      return pic.top < line && pic.bottom > line && pic.bottom <= window.innerHeight + 4 ? Math.ceil(pic.bottom - line) : 0;
     }
     /** The tail of a block that a line leaves just under the header (up to 40 px, its shadow too), or 0. */
     function sliver(scene, line) {
