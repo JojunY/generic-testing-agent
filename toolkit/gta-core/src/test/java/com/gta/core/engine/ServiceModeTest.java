@@ -100,10 +100,33 @@ class ServiceModeTest {
 
         assertFalse(ServiceMode.unpark(st), "the person answered the other copy and the seed passed");
         assertTrue(st.parked.isEmpty());
+        assertEquals(List.of("order.create"), st.queue, "its flow goes on with its other items");
 
         seed.status = ItemStatus.NEEDS_HUMAN;
         st.parked.add(stale);
         assertTrue(ServiceMode.unpark(st), "still waiting for the person");
         assertEquals(stale, st.pending);
+    }
+
+    @Test
+    void shouldDropAParkedNamingConflictThePersonSettledAlready() {
+        WorkState st = new WorkState();
+        st.mode = ServiceMode.MODE;
+        WorkState.ItemState seed = new WorkState.ItemState();
+        seed.id = "order#foundation-01";
+        seed.sharesDeveloperFile = true; // answered A through another flow's copy
+        st.items.put(seed.id, seed);
+        WorkState.Pending copy = pending("order.cancel");
+        copy.type = "naming-conflict";
+        copy.itemId = seed.id;
+        st.parked.add(copy);
+
+        assertFalse(ServiceMode.unpark(st), "the question is not asked twice");
+        assertEquals(List.of("order.cancel"), st.queue);
+
+        seed.sharesDeveloperFile = false;
+        st.queue.clear();
+        st.parked.add(copy);
+        assertTrue(ServiceMode.unpark(st), "not answered yet");
     }
 }

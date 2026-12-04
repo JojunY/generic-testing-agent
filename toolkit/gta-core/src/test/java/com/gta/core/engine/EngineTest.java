@@ -936,7 +936,32 @@ class EngineTest {
                     out.toString());
         }
 
-        private void session() throws Exception {
+        @Test
+        void shouldNotRevertTheOtherFlowsWorkWhenAnItemLeftMidWorkResumes() throws Exception {
+            approveAndSeed();
+            String s01 = FLOW + "/s01#component-01";
+            author("s01");
+
+            // the person turns to another flow while s01 is being written; its analyst writes a spec
+            Map<String, Object> other = loop().next("flow", "order.cancel", null, false);
+            assertEquals("analyze", other.get("node"), other.toString());
+            Path cancel = paths.spec("order.cancel");
+            Files.writeString(cancel, Files.readString(paths.spec(FLOW)).replace(FLOW, "order.cancel"));
+
+            Map<String, Object> back = loop().next("flow", FLOW, null, false);
+            assertEquals(s01, back.get("itemId"), back.toString());
+            Path test = root.resolve(TEST);
+            Files.createDirectories(test.getParent());
+            Files.writeString(test, Files.readString(SCRIPTED.resolve("OrderControllerIT.head.java.txt")) + "}\n");
+            addMethod("s01.method.java.txt");
+            Map<String, Object> out = loop().submitItem(s01, token(back));
+
+            assertTrue(String.valueOf(out.get("result")).startsWith("passed"), out.toString());
+            assertTrue(Files.exists(cancel), "the other flow's spec is not s01's change to revert");
+        }
+
+        /** Approves the order flow's spec and passes the domain's seed item. */
+        private void approveAndSeed() throws Exception {
             // analyze: spec R1 with one high-impact question
             Map<String, Object> out = loop().next("flow", FLOW, null, false);
             assertEquals("analyze", out.get("node"), out.toString());
@@ -971,6 +996,11 @@ class EngineTest {
             Files.copy(SCRIPTED.resolve("OrderApplicationIT.java.txt"), seed);
             out = loop().submitItem("order#foundation-01", token(out));
             assertTrue(String.valueOf(out.get("result")).startsWith("passed"), out.toString());
+        }
+
+        private void session() throws Exception {
+            approveAndSeed();
+            Map<String, Object> out;
 
             // s01: the oracle locks on the THEN values; a production edit is reverted
             out = author("s01");

@@ -33,6 +33,12 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- Moving to another flow (`--target`, incident or service mode) while an item is mid-work treats the item as interrupted: it goes back to pending (its files backed up), or its review round runs the test again first. Its old scope baseline used to count the other flow's uncommitted work as its own and revert it.
+- Service mode: a parked copy of a seed item's decision that the person settled through another flow is dropped and its flow goes on with its other items; it used to stop that flow, and a naming conflict was asked once per flow.
+- The impact of a PR no longer lists every key of a Latin-1 `.properties` file as changed.
+- A hex literal keeps its last digit in the assertion scan (`0xFF` stayed `0xF`, a false oracle mismatch).
+- `payment.payment-on` keeps its name: only a listener's bare `on` would be left (plan §9.4).
+- `scripts/install-local.sh` prints init's report, which lists the files with comments to merge by hand.
 - PR mode goes on to the next affected flow after an explain-only or blocked one, instead of returning "done" for the same flow on every `/gta`.
 - A naming conflict answered "add gta's tests to it" covers every item of that test class: a later item no longer commits the developer's uncommitted edits once gta's first test (with `@Tag("gta")`) is in the class.
 - A Java 8 lambda frame (`X$$Lambda$1/123.apply`) is no longer read as a class named `123`, which sent errors in test code to triage instead of repair.
