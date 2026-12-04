@@ -1221,7 +1221,7 @@
       var search = window.location.search.replace(/^\?/, '').split('&').filter(function (part) {
         return part && !/^stage(=|$)/.test(part);
       });
-      if (staged()) search.unshift('stage');
+      if (staged()) search.unshift('stage'); // and only that: an entry Back brings up says what is on screen
       var url = window.location.pathname + (search.length ? '?' + search.join('&') : '') + (staged() ? '#' + scene.id : window.location.hash);
       if (url !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(window.history.state, '', url);
     }
@@ -1229,6 +1229,8 @@
     window.addEventListener('scroll', function () {
       if (staged() && !resizing && addressed !== currentScene()) address(currentScene());
     }, { passive: true });
+    // Back and Forward bring up an entry written in the other mode, or for the scene already shown: it is put right
+    window.addEventListener('popstate', function () { address(currentScene()); });
     function go(step) {
       var index = scenes.indexOf(currentScene()) + step;
       if (index < 0 || index >= scenes.length) return;
@@ -1277,7 +1279,11 @@
       if ((id === 'title' || id === 'ledger') && board && board.running()) return board.hurry();
       var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
       // a stacked title puts the question under its figure: the steps go down to it before the answer is given
-      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight;
+      // (unless, on a portrait screen, a lift of up to half of it brings it up: then the figure stays in view for what
+      // OK sets off in it)
+      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight
+        && (window.innerHeight <= window.innerWidth
+          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 16 > window.innerHeight / 2);
       if (id === 'title' && board && board.waiting() && !unasked && lifts < 2) {
         // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
         var desk = item.closest('.desk').getBoundingClientRect();
@@ -1285,6 +1291,9 @@
         var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading is never cut: it stays whole,
         var lift = desk.bottom - low + 16; // or the lift takes it up out of view
         if (head.bottom > HEAD && lift > head.top - HEAD - 8) lift = Math.max(lift, head.bottom - HEAD + 4);
+        var art = scene.querySelector('.art'); // nor its figure's top, where OK can still come up with less
+        var artTop = art ? art.getBoundingClientRect().top : 0;
+        if (artTop > HEAD && artTop < HEAD + lift && artTop - HEAD - 8 >= item.getBoundingClientRect().bottom - low) lift = artTop - HEAD - 8;
         lift = Math.min(lift, desk.top - HEAD - 8);
         if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
           lifts++;
@@ -1648,6 +1657,12 @@
     return { stage: stage };
   }
 
+  /** The address asks for stage mode: ?stage, ?stage=1, among other parameters too; not ?stage=0, nor ?stage-x. */
+  function stageQuery() {
+    return window.location.search.replace(/^\?/, '').split('&').some(function (part) {
+      return /^stage(=(?!0$|false$).*)?$/.test(part);
+    });
+  }
   /** Stage mode is for a projector or a laptop: not for a phone, held either way. */
   function fits() {
     return window.innerWidth > 700 && window.innerHeight >= 480;
@@ -1656,7 +1671,7 @@
   var page = setUpPage();
   setUpBoard();
   setUpReplay();
-  if (/[?&]stage\b/.test(window.location.search) && fits()) { // opened from the other language in stage mode, at its scene
+  if (stageQuery() && fits()) { // opened from the other language in stage mode, at its scene
     var at = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
     page.stage(at && at.hasAttribute('data-scene') ? at : null);
   }

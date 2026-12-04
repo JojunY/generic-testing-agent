@@ -263,21 +263,21 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
         <caption class="sr">Kinds of flow, with a flow of a sample service and the values gtaw locked</caption>
         <thead><tr><th>Kind of flow</th><th>Flow</th><th>Sample</th><th>Locked</th></tr></thead>
         <tbody>
-          <tr><td>REST endpoint</td><td>borrow.<wbr>book</td><td>lending</td><td>503 · PENDING_LOCATE</td></tr>
-          <tr><td>WebFlux endpoint</td><td>product.<wbr>reserve</td><td>catalog</td><td>409</td></tr>
-          <tr><td>GraphQL query</td><td>product-graphql.<wbr>products-up-to</td><td>catalog</td><td>Kettle · Toaster</td></tr>
-          <tr><td>gRPC service</td><td>stock.<wbr>get</td><td>catalog</td><td>false</td></tr>
-          <tr><td>Message listener</td><td>loyalty.<wbr>on-order-created</td><td>order</td><td>c-8 · 2</td></tr>
-          <tr><td>Cloud Stream function</td><td>recall.<wbr>recall</td><td>lending</td><td>1000 · b-1</td></tr>
-          <tr><td>Spring Integration flow</td><td>fee-accrual.<wbr>flow</td><td>lending</td><td>b-1 · 3.47</td></tr>
-          <tr><td>Scheduled job</td><td>shipping.<wbr>ship-paid-orders</td><td>order</td><td>CREATED</td></tr>
-          <tr><td>Spring Batch job</td><td>archive-job.<wbr>archive-orders</td><td>order</td><td>false</td></tr>
-          <tr><td>Database migration</td><td>db.<wbr>customer-tier</td><td>order</td><td>GOLD</td></tr>
-          <tr><td>WebSocket, STOMP</td><td>quote.<wbr>request</td><td>order</td><td>45.00</td></tr>
-          <tr><td>Server-sent events</td><td>quote-stream.<wbr>ladder</td><td>order</td><td>4 · 20</td></tr>
-          <tr><td>Workflow</td><td>restock.<wbr>restock</td><td>catalog</td><td>po-1</td></tr>
-          <tr><td>Beam pipeline</td><td>low-stock.<wbr>transform</td><td>catalog</td><td>Kettle · Mixer</td></tr>
-          <tr><td>REST, Gradle build</td><td>invoice.<wbr>quote</td><td>invoice</td><td>200 · 90.00</td></tr>
+          <tr><td>REST endpoint</td><td><span class="seg">borrow.</span><wbr><span class="seg">book</span></td><td>lending</td><td>503 · PENDING_LOCATE</td></tr>
+          <tr><td>WebFlux endpoint</td><td><span class="seg">product.</span><wbr><span class="seg">reserve</span></td><td>catalog</td><td>409</td></tr>
+          <tr><td>GraphQL query</td><td><span class="seg">product-graphql.</span><wbr><span class="seg">products-up-to</span></td><td>catalog</td><td>Kettle · Toaster</td></tr>
+          <tr><td>gRPC service</td><td><span class="seg">stock.</span><wbr><span class="seg">get</span></td><td>catalog</td><td>false</td></tr>
+          <tr><td>Message listener</td><td><span class="seg">loyalty.</span><wbr><span class="seg">on-order-created</span></td><td>order</td><td>c-8 · 2</td></tr>
+          <tr><td>Cloud Stream function</td><td><span class="seg">recall.</span><wbr><span class="seg">recall</span></td><td>lending</td><td>1000 · b-1</td></tr>
+          <tr><td>Spring Integration flow</td><td><span class="seg">fee-accrual.</span><wbr><span class="seg">flow</span></td><td>lending</td><td>b-1 · 3.47</td></tr>
+          <tr><td>Scheduled job</td><td><span class="seg">shipping.</span><wbr><span class="seg">ship-paid-orders</span></td><td>order</td><td>CREATED</td></tr>
+          <tr><td>Spring Batch job</td><td><span class="seg">archive-job.</span><wbr><span class="seg">archive-orders</span></td><td>order</td><td>false</td></tr>
+          <tr><td>Database migration</td><td><span class="seg">db.</span><wbr><span class="seg">customer-tier</span></td><td>order</td><td>GOLD</td></tr>
+          <tr><td>WebSocket, STOMP</td><td><span class="seg">quote.</span><wbr><span class="seg">request</span></td><td>order</td><td>45.00</td></tr>
+          <tr><td>Server-sent events</td><td><span class="seg">quote-stream.</span><wbr><span class="seg">ladder</span></td><td>order</td><td>4 · 20</td></tr>
+          <tr><td>Workflow</td><td><span class="seg">restock.</span><wbr><span class="seg">restock</span></td><td>catalog</td><td>po-1</td></tr>
+          <tr><td>Beam pipeline</td><td><span class="seg">low-stock.</span><wbr><span class="seg">transform</span></td><td>catalog</td><td>Kettle · Mixer</td></tr>
+          <tr><td>REST, Gradle build</td><td><span class="seg">invoice.</span><wbr><span class="seg">quote</span></td><td>invoice</td><td>200 · 90.00</td></tr>
         </tbody>
       </table>
     </div>
