@@ -1014,3 +1014,5 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
 @media (max-width: 1040px) and (orientation: landscape) { body.stage .art figcaption { display: none; } }
 /* the figure's Chinese labels: the Latin capitals' tracking would space out the characters */
 :lang(zh-CN) .art-label { letter-spacing: 0.04em; }
+/* the last character's bar ends at its glyph: it runs on only into a next character, never into what follows the word */
+:lang(zh-CN) h1 em .kw:last-child > span:not(.pn), :lang(zh-CN) h2 em .kw:last-child > span:not(.pn) { padding-right: 0; margin-right: 0; }
