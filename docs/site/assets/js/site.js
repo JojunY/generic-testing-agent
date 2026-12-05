@@ -1705,6 +1705,19 @@
   if (stageQuery() && fits()) { // opened from the other language in stage mode, at its scene
     var at = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
     page.stage(at && at.hasAttribute('data-scene') ? at : null);
+  } else if (window.location.hash) { // a link to a scene: the ledger above it fills its rows after load, so the scene
+    // is put back under the header while the page settles, until the reader scrolls by hand
+    var target = document.getElementById(window.location.hash.slice(1));
+    var moved = false;
+    var stop = function () { moved = true; };
+    ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(function (type) { window.addEventListener(type, stop, { passive: true, once: true }); });
+    var where = target ? target.getBoundingClientRect().top : 0;
+    [400, 900, 1600].forEach(function (ms) {
+      window.setTimeout(function () {
+        if (!target || moved || document.body.classList.contains('stage')) return;
+        if (Math.abs(target.getBoundingClientRect().top - where) > 2) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }, ms);
+    });
   }
   // links scroll smoothly from now on; before, a link that opened the page at a scene could fight stage mode's own jump
   if (!reduced) window.setTimeout(function () { document.documentElement.classList.add('smooth'); }, 1200);

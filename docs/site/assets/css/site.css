@@ -594,7 +594,7 @@ body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right
   body.stage .ns-word { font-size: clamp(72px, 8.4vw, 220px); }
   /* the title stays the largest type on a large-room screen, in both languages */
   body.stage h1 { font-size: clamp(56px, 6.4vw, 168px); }
-  body.stage:lang(zh-CN) h1 { font-size: clamp(48px, 5.4vw, 140px); }
+  body.stage:lang(zh-CN) h1 { font-size: clamp(48px, 5vw, 128px); } /* 但不给自己打分 stays one line in its column */
   body.stage:lang(zh-CN) h2 { font-size: clamp(48px, 5vw, 128px); }
   body.stage { --scale: 1.6; --wrap: min(2200px, 88vw); }
   body.stage h2 { font-size: clamp(52px, 5.6vw, 150px); }
@@ -1043,3 +1043,14 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
 :lang(zh-CN) h1 em .kw > span:has(+ .pn), :lang(zh-CN) h2 em .kw > span:has(+ .pn) { padding-right: 0; margin-right: 0; }
 /* the bar is a background: printed even where the browser leaves backgrounds out */
 @media print { :lang(zh-CN) :is(h1, h2) em .kw > span { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Windows high contrast: the strike stays a line across each word, and the tag below it shows */
+@media (forced-colors: active) {
+  .ns-word::after { background: CanvasText; forced-color-adjust: none; }
+  .ns-tag { position: relative; }
+}
+/* 701-760px (a 1440 screen at 200 %): the command wraps and its button follows it, as on a phone */
+@media (min-width: 701px) and (max-width: 760px) {
+  .copy { position: static; transform: none; margin-left: 10px; vertical-align: 1px; }
+  .cmd { padding-right: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
