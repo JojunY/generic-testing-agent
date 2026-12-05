@@ -823,6 +823,8 @@ body.stage .help-card { width: min(600px, 100%); }
   body .roles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 24px; }
   body .role, body .role:first-child, body .role:last-child { padding: 18px 16px 20px; }
   .role-shape { height: 60px; }
+  .role-verb { font-size: 40px; } .role-sub { margin: 8px 0 12px; padding-bottom: 12px; font-size: 13px; }
+  .role ul { font-size: 13.5px; line-height: 1.35; } body .role li { padding-top: 2px; padding-bottom: 2px; }
   .shape-blob, .shape-square { width: 44px; height: 44px; }
   .shape-ring { width: 50px; height: 50px; }
   .shape-blob::after, .shape-square::after { transform: translate(4px, 4px); }
@@ -830,6 +832,7 @@ body.stage .help-card { width: min(600px, 100%); }
   p, li { orphans: 3; widows: 3; }
   .ns-word::after { transition: none !important; }
   .roles-scene { break-inside: avoid; } /* the heading goes with its three hands */
+  #safety { break-before: page; } /* the limits open a page of their own, never a heading at a page foot */
   #loop > .wrap > .lede { break-after: avoid; } #run-meta { break-before: avoid; }
   .foot { padding: 12px 0 0; }
 }
