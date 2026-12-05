@@ -1054,3 +1054,10 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
   .copy { position: static; transform: none; margin-left: 10px; vertical-align: 1px; }
   .cmd { padding-right: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
 }
+/* a phone: the three environments stand on one line, never PROD alone below; a chip that wraps keeps a soft card */
+@media (max-width: 640px) {
+  .noservice { gap: 10px 14px; }
+  .ns-word { font-size: clamp(28px, 10.5vw, 72px); }
+}
+@media (max-width: 480px) { .chips-list li { border-radius: 16px; } }
+@media (max-width: 380px) { .noservice { gap: 10px 10px; } .ns-tag { font-size: 10.5px; letter-spacing: 0.06em; } }
