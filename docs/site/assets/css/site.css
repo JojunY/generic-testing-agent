@@ -803,7 +803,11 @@ body.stage .help-card { width: min(600px, 100%); }
   .code, .cmd, pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #999 !important; box-shadow: none !important; }
   .role { border: 1px solid #999; }
   .reveal, .kw > span { opacity: 1; transform: none; }
-  .strip .stamp { opacity: 1; animation: none; }
+  .stamp { opacity: 1 !important; animation: none !important; } /* a stamp set at beforeprint prints as it lands, not at its first frame */
+  /* paper from the stage is the page: no screen-tall scenes, and the notes the presenter's screen leaves out */
+  body.stage section { min-height: 0; display: block; }
+  body.stage section.goes-on::after { display: none; }
+  body.stage #loop > .wrap > .lede, body.stage #run-meta, body.stage #ledger .caption, body.stage #ledger > .wrap > .eyebrow { display: block; }
   .shape-ring path { stroke-dashoffset: 0; animation: none; }
   .shape-blob, .shape-square { background: #fff !important; border: 1.5px solid #000; }
   .shape-blob::after, .shape-square::after { border-color: #000 !important; }
