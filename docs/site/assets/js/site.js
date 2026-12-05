@@ -960,12 +960,15 @@
         var outer = el('span', 'kw');
         var inner = el('span', '', part);
         var tail = perCharacter && part.match(PUNCT);
-        if (tail) {
-          inner.textContent = tail[1];
-          inner.appendChild(el('span', 'pn', tail[2]));
-        }
-        inner.style.setProperty('--i', count++);
+        inner.style.setProperty('--i', count);
         outer.appendChild(inner);
+        if (tail) { // the mark rises with its character, in a box of its own: a key word's underline stops before it
+          inner.textContent = tail[1];
+          var mark = el('span', 'pn', tail[2]);
+          mark.style.setProperty('--i', count);
+          outer.appendChild(mark);
+        }
+        count++;
         fragment.appendChild(outer);
       });
       return fragment;
@@ -1016,11 +1019,15 @@
     var padded = []; // scenes given room below for their last stop
     var HEAD = 56; // the header's height
     var resizing = false;
+    var printing = null; // while paper is laid out: where the screen was, to come back to
+    var paper = window.matchMedia && window.matchMedia('print');
+    var screenY = window.scrollY; // the last scroll position the screen itself had
+    function onPaper() { return !!printing || !!(paper && paper.matches); }
     var holding = 0; // until then, the re-anchoring after a resize does not overwrite where the presenter was
     /** The header names the scene in view, and turns dark over the dark scenes. */
     function follow() {
       ticking = false;
-      if (!resizing && Date.now() > holding) {
+      if (!resizing && !onPaper() && Date.now() > holding) {
         shown = currentScene();
         into = Math.max(0, HEAD - shown.getBoundingClientRect().top);
       }
@@ -1036,6 +1043,7 @@
       top.classList.toggle('on-night', dark);
     }
     window.addEventListener('scroll', function () {
+      if (!onPaper()) screenY = window.scrollY;
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(follow);
@@ -1150,7 +1158,7 @@
       anchor = { scene: scene, part: (HEAD - box.top) / box.height, w: window.innerWidth, h: window.innerHeight };
     }
     window.addEventListener('scroll', function () {
-      if (staged() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      if (staged() || onPaper() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
       mark();
     }, { passive: true });
     var resizedAt = 0; // when the current run of resize events began
@@ -1227,8 +1235,28 @@
     }
     var addressed = null; // the scene the address names
     window.addEventListener('scroll', function () {
-      if (staged() && !resizing && addressed !== currentScene()) address(currentScene());
+      if (staged() && !resizing && !onPaper() && addressed !== currentScene()) address(currentScene());
     }, { passive: true });
+    // paper is shorter than the screen (its scenes are not screen-tall), so the browser moves the scroll while it prints:
+    // that is not the reader's, and afterwards the screen comes back to exactly where it was, with the same address
+    function toPaper() {
+      if (!printing) printing = { y: screenY };
+    }
+    function toScreen() {
+      if (!printing || (paper && paper.matches)) return; // still laid out as paper: the switch back to the screen comes
+      var y = printing.y;
+      window.scrollTo({ top: y, behavior: 'instant' });
+      restored = Date.now();
+      window.requestAnimationFrame(function () {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        printing = null;
+        follow(); // the header named the scene from the paper's layout; the scroll may not move to say otherwise
+        if (staged()) address(currentScene());
+      });
+    }
+    window.addEventListener('beforeprint', toPaper);
+    window.addEventListener('afterprint', toScreen);
+    if (paper && paper.addEventListener) paper.addEventListener('change', function (event) { (event.matches ? toPaper : toScreen)(); });
     // Back and Forward bring up an entry written in the other mode, or for the scene already shown: it is put right
     window.addEventListener('popstate', function () { address(currentScene()); });
     function go(step) {
@@ -1283,17 +1311,20 @@
       // OK sets off in it)
       var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight
         && (window.innerHeight <= window.innerWidth
-          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 16 > window.innerHeight / 2);
+          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 32 > window.innerHeight / 2); // as the lift
       if (id === 'title' && board && board.waiting() && !unasked && lifts < 2) {
         // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
         var desk = item.closest('.desk').getBoundingClientRect();
         var low = window.innerHeight - FADE;
         var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading is never cut: it stays whole,
-        var lift = desk.bottom - low + 16; // or the lift takes it up out of view
+        // (a portrait screen brings OK up, not the whole desk: the smaller lift keeps the figure in view)
+        var portrait = window.innerHeight > window.innerWidth; // OK alone comes up with room enough to be a step
+        var lift = portrait ? item.getBoundingClientRect().bottom - low + 32 : desk.bottom - low + 16; // or the lift takes it up out of view
         if (head.bottom > HEAD && lift > head.top - HEAD - 8) lift = Math.max(lift, head.bottom - HEAD + 4);
         var art = scene.querySelector('.art'); // nor its figure's top, where OK can still come up with less
         var artTop = art ? art.getBoundingClientRect().top : 0;
         if (artTop > HEAD && artTop < HEAD + lift && artTop - HEAD - 8 >= item.getBoundingClientRect().bottom - low) lift = artTop - HEAD - 8;
+        lift += sliver(scene, HEAD + lift); // and leaves no tail of a line (the eyebrow) under the header
         lift = Math.min(lift, desk.top - HEAD - 8);
         if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
           lifts++;
@@ -1674,6 +1705,19 @@
   if (stageQuery() && fits()) { // opened from the other language in stage mode, at its scene
     var at = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
     page.stage(at && at.hasAttribute('data-scene') ? at : null);
+  } else if (window.location.hash) { // a link to a scene: the ledger above it fills its rows after load, so the scene
+    // is put back under the header while the page settles, until the reader scrolls by hand
+    var target = document.getElementById(window.location.hash.slice(1));
+    var moved = false;
+    var stop = function () { moved = true; };
+    ['wheel', 'touchmove', 'keydown', 'mousedown'].forEach(function (type) { window.addEventListener(type, stop, { passive: true, once: true }); });
+    var where = target ? target.getBoundingClientRect().top : 0;
+    [400, 900, 1600].forEach(function (ms) {
+      window.setTimeout(function () {
+        if (!target || moved || document.body.classList.contains('stage')) return;
+        if (Math.abs(target.getBoundingClientRect().top - where) > 2) target.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }, ms);
+    });
   }
   // links scroll smoothly from now on; before, a link that opened the page at a scene could fight stage mode's own jump
   if (!reduced) window.setTimeout(function () { document.documentElement.classList.add('smooth'); }, 1200);

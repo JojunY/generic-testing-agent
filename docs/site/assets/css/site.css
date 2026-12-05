@@ -143,8 +143,11 @@ h3 { font-size: calc(27px * var(--scale)); line-height: 1.15; letter-spacing: -0
 :lang(zh-CN) h1 em, :lang(zh-CN) h2 em { text-decoration: underline 0.07em var(--yellow); text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
 :lang(zh-CN) .start-scene h2 em { text-decoration-color: var(--ink); }
 :lang(zh-CN) h1 em .kw, :lang(zh-CN) h2 em .kw { padding-bottom: 0.36em; margin-bottom: -0.36em; }
-:lang(zh-CN) h1 em .kw > span, :lang(zh-CN) h2 em .kw > span { text-decoration: underline 0.07em var(--yellow); text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
-:lang(zh-CN) .start-scene h2 em .kw > span { text-decoration-color: var(--ink); }
+/* a key word's characters each rise in their own box: the underline is a bar under each that runs on into the next
+   one's box, so the word's line has no seam (an underline would stop at each character's edge) */
+:lang(zh-CN) h1 em .kw > span:not(.pn), :lang(zh-CN) h2 em .kw > span:not(.pn) { --bar: var(--yellow); padding: 0 0.07em 0.15em 0; margin: 0 -0.07em -0.15em 0;
+  background: linear-gradient(var(--bar), var(--bar)) 0 calc(100% - 0.037em) / 100% 0.07em no-repeat; }
+:lang(zh-CN) .start-scene h2 em .kw > span { --bar: var(--ink); }
 :lang(zh-CN) .stamp-claimed { -webkit-text-stroke: 0; -webkit-text-fill-color: currentColor; opacity: 0.8; }
 :lang(zh-CN) .st { font-size: calc(16px * var(--scale)); }
 :lang(zh-CN) .art figcaption { font-style: normal; font-family: var(--sans); font-size: calc(17px * var(--scale)); line-height: 1.7; }
@@ -591,7 +594,7 @@ body.stage section.goes-on::after { content: ""; position: fixed; left: 0; right
   body.stage .ns-word { font-size: clamp(72px, 8.4vw, 220px); }
   /* the title stays the largest type on a large-room screen, in both languages */
   body.stage h1 { font-size: clamp(56px, 6.4vw, 168px); }
-  body.stage:lang(zh-CN) h1 { font-size: clamp(48px, 5.4vw, 140px); }
+  body.stage:lang(zh-CN) h1 { font-size: clamp(48px, 5vw, 128px); } /* 但不给自己打分 stays one line in its column */
   body.stage:lang(zh-CN) h2 { font-size: clamp(48px, 5vw, 128px); }
   body.stage { --scale: 1.6; --wrap: min(2200px, 88vw); }
   body.stage h2 { font-size: clamp(52px, 5.6vw, 150px); }
@@ -798,9 +801,14 @@ body.stage .help-card { width: min(600px, 100%); }
   .night *, .role *, .standing *, .lane *, .code, .code *, .cmd, .ns-word, .safety-list b, .safety-list li, .lane-end, .entry-what { color: #000 !important; }
   .chip.locked, h2 code, .foot, .foot * { color: #000 !important; background: none !important; border-color: #000 !important; }
   .code, .cmd, pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #999 !important; box-shadow: none !important; }
-  .role { border: 1px solid #999; }
-  .reveal, .kw > span { opacity: 1; transform: none; }
-  .strip .stamp { opacity: 1; animation: none; }
+  body .roles { border: 1px solid #999; } body .roles > .role { border: 0; border-left: 1px solid #999; } body .roles > .role:first-child { border-left: 0; } /* one frame, one rule between hands */
+  .reveal, .kw > span { opacity: 1 !important; transform: none !important; transition: none !important; } /* paper shows the end of every entrance */
+  .stamp { opacity: 1 !important; animation: none !important; } /* a stamp set at beforeprint prints as it lands, not at its first frame */
+  /* paper from the stage is the page: no screen-tall scenes, and the notes the presenter's screen leaves out */
+  body.stage { --scale: 1 !important; } /* type at the page's size on paper, not the room's */
+  body.stage section { min-height: 0; display: block; }
+  body.stage section.goes-on::after { display: none; }
+  body.stage #loop > .wrap > .lede, body.stage #run-meta, body.stage #ledger .caption, body.stage #ledger > .wrap > .eyebrow { display: block; }
   .shape-ring path { stroke-dashoffset: 0; animation: none; }
   .shape-blob, .shape-square { background: #fff !important; border: 1.5px solid #000; }
   .shape-blob::after, .shape-square::after { border-color: #000 !important; }
@@ -811,7 +819,26 @@ body.stage .help-card { width: min(600px, 100%); }
   .timetable-wrap, .ledger-wrap { overflow: visible; }
   .timetable td, .ledger td { white-space: normal; }
   section { padding: 24px 0; break-inside: auto; }
+  /* the three hands side by side under their heading, as on a wide screen: one page, not three half-empty ones */
+  body .roles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 24px; }
+  body .role, body .role:first-child, body .role:last-child { padding: 18px 16px 20px; }
+  .role-shape { height: 60px !important; } /* one size on paper, from the stage as from the page */
+  .role-verb { font-size: 40px; } .role-sub { margin: 8px 0 12px; padding-bottom: 12px; font-size: 13px; }
+  .role ul { font-size: 13.5px; line-height: 1.35; } body .role li { padding-top: 2px; padding-bottom: 2px; }
+  .shape-blob, .shape-square { width: 44px !important; height: 44px !important; }
+  .shape-ring { width: 50px !important; height: 50px !important; }
+  .shape-blob::after, .shape-square::after { transform: translate(4px, 4px) !important; }
+  .sheet { -webkit-box-decoration-break: clone; box-decoration-break: clone; } /* a card split across pages keeps its frame */
+  p, li { orphans: 3; widows: 3; }
+  .ns-word::after { transition: none !important; }
+  .roles-scene { break-inside: avoid; } /* the heading goes with its three hands */
+  body:not(.stage) #safety { break-before: page; } /* the limits open a page of their own, never a heading at a page foot */
+  body.stage .ledger:not(.ledger-mini) .c-kind, body.stage .ledger:not(.ledger-mini) thead th:nth-child(2) { display: table-cell; } /* paper is not a narrow stage */
+  #loop > .wrap > .lede { break-inside: avoid; break-after: avoid; } #run-meta { break-before: avoid; }
+  .also, #start .steps { break-inside: avoid; } /* the chips go with the note that closes them; the three steps stay one sequence */
+  .foot { padding: 12px 0 0; }
 }
+@page { size: A4; margin: 14mm 14mm 16mm; }
 
 /* a portrait screen: the roles keep their own height and the scene centres them, as the closing slide does */
 @media (orientation: portrait) and (min-height: 1200px) {
@@ -976,19 +1003,27 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
 @media (max-width: 360px) { :is(p, li, figcaption) code { white-space: normal; } }
 /* a flow id breaks only after a dot: each part between the dots stays whole */
 .timetable .seg { white-space: nowrap; }
-/* a narrow stage, or a page as narrow, stacks each flow on two lines, its kind and under it the id, the service and the locked value: no
+/* a narrow stage or page (a page up to 1040 px) stacks each flow on two lines, its kind and under it the id, the service and the locked value: no
    column is squeezed into breaking its words */
-@media (min-width: 701px) and (max-width: 1040px) {
+@media (min-width: 701px) and (max-width: 880px), (min-width: 881px) and (max-width: 1040px) and (min-height: 821px) {
   :is(body.stage, body) .timetable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  :is(body.stage, body) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: 7px 0 8px; border-top: 1px solid var(--rule); }
+  :is(body.stage, body) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: clamp(2px, 0.9vh, 7px) 0 clamp(2px, 1vh, 8px); border-top: 1px solid var(--rule); } /* tighter on a short screen */
   :is(body.stage, body) .timetable td { padding: 0; border: 0; white-space: nowrap; }
-  :is(body.stage, body) .timetable td:first-child { grid-column: 1 / -1; font-size: 21px; padding-left: calc(4px + var(--num)); }
+  :is(body.stage, body) .timetable td:first-child { grid-column: 1 / -1; font-size: clamp(18px, 2.6vh, 21px); padding-left: calc(4px + var(--num)); }
   :is(body.stage, body) .timetable td:nth-child(2) { padding-left: calc(4px + var(--num)); white-space: normal; font-size: 14px; }
   :is(body.stage, body) .timetable td:nth-child(3) { font-size: 12px; }
   :is(body.stage, body) .timetable td:nth-child(4) { font-size: 14px; text-align: right; }
 }
+@media (min-width: 881px) and (max-width: 1040px) { /* the page's larger type needs it further: a stage keeps one line per flow there */
+  body:not(.stage) .timetable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body:not(.stage) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: clamp(2px, 0.9vh, 7px) 0 clamp(2px, 1vh, 8px); border-top: 1px solid var(--rule); } /* tighter on a short screen */
+  body:not(.stage) .timetable td { padding: 0; border: 0; white-space: nowrap; }
+  body:not(.stage) .timetable td:first-child { grid-column: 1 / -1; font-size: clamp(18px, 2.6vh, 21px); padding-left: calc(4px + var(--num)); }
+  body:not(.stage) .timetable td:nth-child(2) { padding-left: calc(4px + var(--num)); white-space: normal; font-size: 14px; }
+  body:not(.stage) .timetable td:nth-child(3) { font-size: 12px; }
+  body:not(.stage) .timetable td:nth-child(4) { font-size: 14px; text-align: right; }
+}
 /* a Chinese key word's underline runs on across its characters' boxes: no hairline seam between two of them */
-:lang(zh-CN) h1 em .kw > span + span, :lang(zh-CN) h2 em .kw > span + span { margin-left: -1px; padding-left: 1px; }
 /* the empty slot shows the ticket it waits for, as a faint blank: its head and three values */
 body.stage .slot { flex-direction: column; }
 body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; margin-bottom: 22px; border: 1px solid rgba(22, 19, 15, 0.1); border-radius: 10px;
@@ -998,3 +1033,31 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
     linear-gradient(rgba(37, 52, 214, 0.12), rgba(37, 52, 214, 0.12)) 18px 80px / 44% 6px no-repeat, rgba(255, 255, 255, 0.35); }
 /* the page (not the stage), from a phone's width up to a laptop's, wraps the problem's method as a phone does */
 @media (min-width: 701px) and (max-width: 1040px) { body:not(.stage) #problem pre.code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; } }
+/* a stacked landscape stage shows the title's figure without its caption: on its own at the top of the next screen,
+   away from the figure it speaks of, the line would read as a stray (the presenter says it) */
+@media (max-width: 1040px) and (orientation: landscape) { body.stage .art figcaption { display: none; } }
+/* the figure's Chinese labels: the Latin capitals' tracking would space out the characters */
+:lang(zh-CN) .art-label { letter-spacing: 0.04em; }
+/* the last character's bar ends at its glyph: it runs on only into a next character, never into what follows the word */
+:lang(zh-CN) h1 em .kw:last-child > span:not(.pn), :lang(zh-CN) h2 em .kw:last-child > span:not(.pn),
+:lang(zh-CN) h1 em .kw > span:has(+ .pn), :lang(zh-CN) h2 em .kw > span:has(+ .pn) { padding-right: 0; margin-right: 0; }
+/* the bar is a background: printed even where the browser leaves backgrounds out */
+@media print { :lang(zh-CN) :is(h1, h2) em .kw > span { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+
+/* Windows high contrast: the strike stays a line across each word, and the tag below it shows */
+@media (forced-colors: active) {
+  .ns-word::after { background: CanvasText; forced-color-adjust: none; }
+  .ns-tag { position: relative; }
+}
+/* 701-760px (a 1440 screen at 200 %): the command wraps and its button follows it, as on a phone */
+@media (min-width: 701px) and (max-width: 760px) {
+  .copy { position: static; transform: none; margin-left: 10px; vertical-align: 1px; }
+  .cmd { padding-right: 16px; white-space: pre-wrap; overflow-wrap: anywhere; }
+}
+/* a phone: the three environments stand on one line, never PROD alone below; a chip that wraps keeps a soft card */
+@media (max-width: 640px) {
+  .noservice { gap: 10px 14px; }
+  .ns-word { font-size: clamp(28px, 10.5vw, 72px); }
+}
+@media (max-width: 480px) { .chips-list li { border-radius: 16px; } }
+@media (max-width: 380px) { .noservice { gap: 10px 10px; } .ns-tag { font-size: 10.5px; letter-spacing: 0.06em; } }
