@@ -801,8 +801,8 @@ body.stage .help-card { width: min(600px, 100%); }
   .night *, .role *, .standing *, .lane *, .code, .code *, .cmd, .ns-word, .safety-list b, .safety-list li, .lane-end, .entry-what { color: #000 !important; }
   .chip.locked, h2 code, .foot, .foot * { color: #000 !important; background: none !important; border-color: #000 !important; }
   .code, .cmd, pre { white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid #999 !important; box-shadow: none !important; }
-  body .roles { border: 1px solid #999; } body .role { border: 0; border-left: 1px solid #999; } body .role:first-child { border-left: 0; } /* one frame, one rule between hands */
-  .reveal, .kw > span { opacity: 1; transform: none; }
+  body .roles { border: 1px solid #999; } body .roles > .role { border: 0; border-left: 1px solid #999; } body .roles > .role:first-child { border-left: 0; } /* one frame, one rule between hands */
+  .reveal, .kw > span { opacity: 1 !important; transform: none !important; transition: none !important; } /* paper shows the end of every entrance */
   .stamp { opacity: 1 !important; animation: none !important; } /* a stamp set at beforeprint prints as it lands, not at its first frame */
   /* paper from the stage is the page: no screen-tall scenes, and the notes the presenter's screen leaves out */
   body.stage { --scale: 1 !important; } /* type at the page's size on paper, not the room's */
@@ -822,12 +822,12 @@ body.stage .help-card { width: min(600px, 100%); }
   /* the three hands side by side under their heading, as on a wide screen: one page, not three half-empty ones */
   body .roles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 24px; }
   body .role, body .role:first-child, body .role:last-child { padding: 18px 16px 20px; }
-  .role-shape { height: 60px; }
+  .role-shape { height: 60px !important; } /* one size on paper, from the stage as from the page */
   .role-verb { font-size: 40px; } .role-sub { margin: 8px 0 12px; padding-bottom: 12px; font-size: 13px; }
   .role ul { font-size: 13.5px; line-height: 1.35; } body .role li { padding-top: 2px; padding-bottom: 2px; }
-  .shape-blob, .shape-square { width: 44px; height: 44px; }
-  .shape-ring { width: 50px; height: 50px; }
-  .shape-blob::after, .shape-square::after { transform: translate(4px, 4px); }
+  .shape-blob, .shape-square { width: 44px !important; height: 44px !important; }
+  .shape-ring { width: 50px !important; height: 50px !important; }
+  .shape-blob::after, .shape-square::after { transform: translate(4px, 4px) !important; }
   .sheet { -webkit-box-decoration-break: clone; box-decoration-break: clone; } /* a card split across pages keeps its frame */
   p, li { orphans: 3; widows: 3; }
   .ns-word::after { transition: none !important; }
