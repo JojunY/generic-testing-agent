@@ -1243,13 +1243,14 @@
       if (!printing) printing = { y: screenY };
     }
     function toScreen() {
-      if (!printing) return;
+      if (!printing || (paper && paper.matches)) return; // still laid out as paper: the switch back to the screen comes
       var y = printing.y;
       window.scrollTo({ top: y, behavior: 'instant' });
       restored = Date.now();
       window.requestAnimationFrame(function () {
         window.scrollTo({ top: y, behavior: 'instant' });
         printing = null;
+        follow(); // the header named the scene from the paper's layout; the scroll may not move to say otherwise
         if (staged()) address(currentScene());
       });
     }
