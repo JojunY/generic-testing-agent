@@ -20,6 +20,8 @@ public final class Ids {
     public static final Pattern AGENT_NAME = Pattern.compile("^gta-[a-z]+(-[a-z]+)*$");
     public static final Pattern SKILL_NAME = Pattern.compile("^gta-[a-z0-9]+(-[a-z0-9]+)*$");
     public static final Pattern REVISION = Pattern.compile("^R\\d+$");
+    /** A run id ({@link #newRunId}) anywhere in a text, such as the run folder in a log path. */
+    public static final Pattern RUN_ID_IN_TEXT = Pattern.compile("\\br\\d{14}-[0-9a-f]{7}-[a-z0-9]{4}\\b");
 
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyyMMddHHmmss", Locale.ROOT);
@@ -93,12 +95,11 @@ public final class Ids {
         List<String> name = new ArrayList<>(List.of(flowId.substring(dot + 1).split("-")));
         for (int i = 0; i + domain.size() <= name.size(); i++) {
             if (name.subList(i, i + domain.size()).equals(domain)) {
-                if (name.size() == domain.size()
-                        || (name.size() == domain.size() + 1 && name.get(0).equals("on"))) {
+                name.subList(i, i + domain.size()).clear();
+                if (name.isEmpty() || name.equals(List.of("on"))) {
                     return flowId; // nothing left, or a listener's bare "on": payment.on-payment says more than
                     // payment.on
                 }
-                name.subList(i, i + domain.size()).clear();
                 if (!name.get(0).matches("[a-z].*")) {
                     return flowId; // search.search-2 must not become search.2: a flow name starts with a letter
                 }

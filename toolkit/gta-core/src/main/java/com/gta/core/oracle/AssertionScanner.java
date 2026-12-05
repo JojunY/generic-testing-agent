@@ -18,6 +18,9 @@ import com.github.javaparser.ast.expr.TextBlockLiteralExpr;
 import com.github.javaparser.ast.expr.UnaryExpr;
 import com.github.javaparser.ast.stmt.ExpressionStmt;
 import com.github.javaparser.ast.stmt.Statement;
+import com.github.javaparser.printer.configuration.DefaultConfigurationOption;
+import com.github.javaparser.printer.configuration.DefaultPrinterConfiguration;
+import com.github.javaparser.printer.configuration.PrinterConfiguration;
 import com.gta.core.profile.JavaIndex;
 import com.gta.core.util.Hashes;
 import java.io.IOException;
@@ -131,6 +134,27 @@ public final class AssertionScanner {
             }
         });
         return out;
+    }
+
+    /** Calls whose arguments are a wait bound or a timeout: not expected values, and not locked (plan §5.3 item 3). */
+    private static final Set<String> DURATION_CALLS = Set.of(
+            "atMost",
+            "atLeast",
+            "during",
+            "pollDelay",
+            "pollInterval",
+            "timeout",
+            "ofNanos",
+            "ofMillis",
+            "ofSeconds",
+            "ofMinutes",
+            "ofHours");
+
+    /** A literal or a constant passed straight to a duration call, such as the 5 of {@code atMost(5, SECONDS)}. */
+    static boolean isDuration(Expression e) {
+        return e.getParentNode().orElse(null) instanceof MethodCallExpr call
+                && DURATION_CALLS.contains(call.getNameAsString())
+                && call.getArguments().stream().anyMatch(a -> a == e);
     }
 
     private static final Set<String> STIMULUS_CALLS = Set.of(
@@ -351,7 +375,9 @@ public final class AssertionScanner {
      * calls that follow it without being assertions themselves, which state what is verified
      * ({@code verify(producer).send("orders", payload)}, {@code statusCode(201).body("status", equalTo("X"))}). A
      * constant of the test class is replaced by its value: {@code isEqualTo(MSG)} is {@code isEqualTo("Order not
-     * found")}, so changing the constant changes the assertion.
+     * found")}, so changing the constant changes the assertion. AssertJ's BDD {@code then(o.status()).isEqualTo(…)}
+     * keeps its subject like {@code assertThat}; a Reactor script {@code StepVerifier.create(flux).expectNext("X")
+     * .verifyComplete()} is locked whole, since its steps before the final {@code verify…} are the expectations.
      */
     static String lockedText(MethodCallExpr fragment, Map<String, Expression> literals) {
         Expression whole = fragment;
@@ -365,15 +391,22 @@ public final class AssertionScanner {
                 e instanceof MethodCallExpr call;
                 e = call.getScope().orElse(null)) {
             String n = call.getNameAsString();
-            if (n.startsWith("assert") || n.startsWith("verify") || n.startsWith("expect")) {
+            if (n.startsWith("assert")
+                    || n.startsWith("verify")
+                    || n.startsWith("expect")
+                    || (n.equals("then") && call.getArguments().isNonEmpty())) {
                 subject = call;
                 break;
             }
         }
         String text = normalize(withConstantValues(whole, literals));
-        String before = subject.getScope()
-                .map(scope -> normalize(withConstantValues(scope, literals)) + ".")
-                .orElse("");
+        boolean script = subject.getNameAsString().startsWith("verify")
+                && subject.getScope().orElse(null) instanceof MethodCallExpr;
+        String before = script
+                ? ""
+                : subject.getScope()
+                        .map(scope -> normalize(withConstantValues(scope, literals)) + ".")
+                        .orElse("");
         return text.startsWith(before) ? text.substring(before.length()) : text;
     }
 
@@ -432,17 +465,20 @@ public final class AssertionScanner {
 
     static void collectTokens(Statement stmt, Map<String, String> constants, Set<String> tokens) {
         for (LiteralExpr lit : stmt.findAll(LiteralExpr.class)) {
-            if (inStimulus(lit)) {
+            if (inStimulus(lit) || isDuration(lit)) {
                 continue;
             }
             if (lit instanceof StringLiteralExpr s) {
-                tokens.add(s.getValue());
+                tokens.add(s.asString()); // the value, not its source: \" is a quote
             } else if (lit instanceof TextBlockLiteralExpr t) {
                 tokens.add(t.getValue());
             } else if (lit.isBooleanLiteralExpr()) {
                 tokens.add(String.valueOf(lit.asBooleanLiteralExpr().getValue())); // e.g. isEqualTo(true)
             } else if (!lit.isNullLiteralExpr()) {
-                String number = lit.toString().replaceAll("[lLdDfF]$", "").replace("_", "");
+                String raw = lit.toString();
+                // a type suffix goes (3L is 3), but in 0xFF the F is a digit: a hex literal only has the L suffix
+                String number = raw.replaceAll(raw.matches("0[xX].*") ? "[lL]$" : "[lLdDfF]$", "")
+                        .replace("_", "");
                 // -1 is a unary minus on 1: the expected value is -1, and isEqualTo(-1) must not satisfy a THEN of 1
                 boolean negative = lit.getParentNode().orElse(null) instanceof UnaryExpr u
                         && u.getOperator() == UnaryExpr.Operator.MINUS;
@@ -450,7 +486,7 @@ public final class AssertionScanner {
             }
         }
         for (NameExpr n : stmt.findAll(NameExpr.class)) {
-            if (!inStimulus(n)) {
+            if (!inStimulus(n) && !isDuration(n)) {
                 addSymbol(n.getNameAsString(), constants, tokens);
             }
         }
@@ -512,6 +548,12 @@ public final class AssertionScanner {
                 n.replace(literal.clone());
             }
         }
+        // a longer wait or timeout is a normal repair (plan §5.3 item 3): the locked text does not hold its value
+        for (LiteralExpr lit : copy.findAll(LiteralExpr.class)) {
+            if (isDuration(lit)) {
+                lit.replace(new NameExpr("duration"));
+            }
+        }
         return copy;
     }
 
@@ -527,7 +569,7 @@ public final class AssertionScanner {
                         .ifPresent(init -> out.put(
                                 v.getNameAsString(),
                                 init.isStringLiteralExpr()
-                                        ? init.asStringLiteralExpr().getValue()
+                                        ? init.asStringLiteralExpr().asString()
                                         : init.toString()));
             }
         }
@@ -545,8 +587,13 @@ public final class AssertionScanner {
         }
     }
 
+    /** A comment is no assertion: rewording one changes neither the locked text nor the watched inputs. */
+    private static final PrinterConfiguration NO_COMMENTS = new DefaultPrinterConfiguration()
+            .removeOption(new DefaultConfigurationOption(DefaultPrinterConfiguration.ConfigOption.PRINT_COMMENTS));
+
     static String normalize(Object node) {
-        return node.toString().replaceAll("\\s+", "");
+        String text = node instanceof Node n ? n.toString(NO_COMMENTS) : node.toString();
+        return text.replaceAll("\\s+", "");
     }
 
     /** THEN literal check: every expected value of the spec must appear in an assertion (plan §5.3 item 2). */

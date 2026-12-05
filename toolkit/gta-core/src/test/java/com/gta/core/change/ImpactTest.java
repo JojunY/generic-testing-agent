@@ -8,6 +8,7 @@ import com.gta.core.config.GtaPaths;
 import com.gta.core.profile.JavaIndex;
 import com.gta.core.util.Git;
 import com.gta.core.util.ProcessRunner;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -114,5 +115,26 @@ class ImpactTest {
                 new Git(root), new GtaPaths(root), "main", List.of("src/main/resources/application.yml"));
 
         assertEquals(Set.of("order.max-items"), keys, "order.fee changed on main, not on this branch");
+    }
+
+    @Test
+    void shouldListOnlyTheChangedKeyOfALatin1PropertiesFile() throws Exception {
+        Path props = root.resolve("src/main/resources/application.properties");
+        Files.createDirectories(props.getParent());
+        Files.write(props, "greeting=Gr\u00fc\u00dfe\norder.max-items=10\n".getBytes(StandardCharsets.ISO_8859_1));
+        git("init", "-q");
+        git("config", "user.email", "t@example.com");
+        git("config", "user.name", "t");
+        git("add", "-A");
+        git("commit", "-qm", "base");
+        Git g = new Git(root);
+        String base = g.head();
+        Files.write(props, "greeting=Gr\u00fc\u00dfe\norder.max-items=20\n".getBytes(StandardCharsets.ISO_8859_1));
+
+        Set<String> keys = Impact.changedConfigKeys(
+                g, new GtaPaths(root), base, List.of("src/main/resources/application.properties"));
+
+        assertEquals(
+                Set.of("order.max-items"), keys, "Spring Boot reads .properties as Latin-1; greeting is unchanged");
     }
 }

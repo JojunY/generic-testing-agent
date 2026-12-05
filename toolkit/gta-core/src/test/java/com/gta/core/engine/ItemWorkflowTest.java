@@ -55,10 +55,24 @@ class ItemWorkflowTest {
     @Test
     void shouldPauseAfterTooManyItemsInARowNeededAHuman() {
         st.consecutiveFailures = 3;
+        WorkState.ItemState waiting = new WorkState.ItemState();
+        waiting.id = "order.cancel/s01#component-01";
+        waiting.status = ItemStatus.NEEDS_HUMAN;
+        st.items.put(waiting.id, waiting);
 
         Map<String, Object> node = dispatch().node();
 
         assertEquals("escalate", node.get("node"), "budgets.maxConsecutiveFailures is 3");
+    }
+
+    @Test
+    void shouldGoOnWhenTheItemsThatPausedTheRunAreGoneUndecided() {
+        st.consecutiveFailures = 3; // e.g. abort --flow discarded the items that waited for a person
+
+        Map<String, Object> node = dispatch().node();
+
+        assertEquals("author", node.get("node"), "nothing is left to resolve: " + node);
+        assertEquals(0, st.consecutiveFailures);
     }
 
     @Test

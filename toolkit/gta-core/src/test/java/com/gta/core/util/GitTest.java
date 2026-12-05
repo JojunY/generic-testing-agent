@@ -285,5 +285,12 @@ class GitTest {
         Files.writeString(root.resolve("New.java"), "x\ny\nz\n");
 
         assertEquals(java.util.Set.of(1, 2, 3), git.changedLines("HEAD", "New.java"));
+        Files.write(
+                root.resolve("Latin1.java"),
+                "// Gr\u00fc\u00dfe\nclass Latin1 {}".getBytes(StandardCharsets.ISO_8859_1));
+        assertEquals(
+                java.util.Set.of(1, 2),
+                git.changedLines("HEAD", "Latin1.java"),
+                "an ISO-8859-1 file has lines too, the last one without a line break");
     }
 }

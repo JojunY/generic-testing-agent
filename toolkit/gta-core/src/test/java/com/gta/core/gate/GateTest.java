@@ -244,4 +244,94 @@ class GateTest {
                                 && c.target.equals("order.create/s05")),
                 "another scenario's lock does not verify s05: " + r.failures);
     }
+
+    private void addScenarioS05(OracleShard.Entry lock) throws Exception {
+        String spec = Files.readString(paths.spec("order.create"));
+        String s05 = """
+                #### Scenario: order with a coupon
+                <!-- gta: id=order.create/s05 source=observed hint.layer=component -->
+                - **WHEN** customer `c-1` posts subtotal `50.00` with coupon `C1`
+                - **THEN** the response status is `201`
+
+                """;
+        Files.writeString(paths.spec("order.create"), spec.replace("## Invariants", s05 + "## Invariants"));
+        Map<String, OracleShard.Entry> shard =
+                new java.util.LinkedHashMap<>(OracleShard.read(paths.oracleShard("order.create")));
+        lock.scenarioRevision = SpecParser.parse(paths.spec("order.create"))
+                .scenario("order.create/s05")
+                .orElseThrow()
+                .revision();
+        shard.put("order.create/s05#component-01", lock);
+        OracleShard.write(paths.oracleShard("order.create"), shard);
+    }
+
+    @Test
+    void shouldFailANewScenarioWhoseLockedTestIsMissingOrFailing() throws Exception {
+        OracleShard.Entry lock = new OracleShard.Entry();
+        lock.testClass = TEST_CLASS;
+        lock.tokens = List.of("201");
+        addScenarioS05(lock);
+
+        assertTrue(
+                gate().failures.stream()
+                        .anyMatch(c -> c.code.equals(ErrorCode.GATE_SCENARIO_UNVERIFIED.name())
+                                && c.target.equals("order.create/s05")),
+                "a shard entry alone does not verify a scenario whose test is gone");
+
+        TestOutcome s01 = new TestOutcome();
+        s01.className = TEST_CLASS;
+        s01.method = "shouldCreate";
+        s01.outcome = "passed";
+        s01.tags = List.of("gta", "scenario:order.create/s01");
+        TestOutcome s05 = new TestOutcome();
+        s05.className = TEST_CLASS;
+        s05.method = "shouldTakeTheCoupon";
+        s05.outcome = "failed";
+        s05.tags = List.of("gta", "scenario:order.create/s05");
+        Gate.Result failing = new Gate(paths, new GtaConfig()).evaluate("main", List.of(s01, s05), List.of());
+        assertTrue(failedWith(failing, ErrorCode.GATE_SCENARIO_REGRESSED), failing.failures.toString());
+
+        s05.outcome = "passed";
+        Gate.Result passing = new Gate(paths, new GtaConfig()).evaluate("main", List.of(s01, s05), List.of());
+        assertFalse(
+                passing.failures.stream().anyMatch(c -> "order.create/s05".equals(c.target)),
+                passing.failures.toString());
+    }
+
+    @Test
+    void shouldAcceptARelockThatLocksMoreValuesThanTheBase() throws Exception {
+        // the base locked only 201 (a reviewer-checked scenario may lock a subset of its THEN values)
+        git("checkout", "-q", "main");
+        OracleShard.Entry base =
+                OracleShard.read(paths.oracleShard("order.create")).get(ITEM);
+        base.tokens = List.of("201");
+        AssertionScanner.ScenarioOracle v1 =
+                AssertionScanner.scan(paths.testSource(TEST_CLASS), "order.create/s01", paths.testResources());
+        base.fingerprint = OracleLock.fingerprint(OracleLock.lockedStatements(v1.assertionStatements(), base.tokens));
+        OracleShard.write(paths.oracleShard("order.create"), Map.of(ITEM, base));
+        git("commit", "-qam", "base locks 201 only");
+        git("checkout", "-q", "-B", "feature");
+
+        // the test changes and a person relocks on both values
+        Files.writeString(
+                paths.testSource(TEST_CLASS), TEST_V1.replace("isEqualTo(201)", "isEqualTo(201).isNotNull()"));
+        AssertionScanner.ScenarioOracle now =
+                AssertionScanner.scan(paths.testSource(TEST_CLASS), "order.create/s01", paths.testResources());
+        OracleShard.Entry relock =
+                OracleShard.read(paths.oracleShard("order.create")).get(ITEM);
+        relock.tokens = List.of("201", "50.00");
+        relock.fingerprint =
+                OracleLock.fingerprint(OracleLock.lockedStatements(now.assertionStatements(), relock.tokens));
+        relock.relockedBy = "bob@corp";
+        relock.reason = "status assertion rewritten";
+        relock.relockedAt = "2026-11-20T09:00:00Z";
+        OracleShard.write(paths.oracleShard("order.create"), Map.of(ITEM, relock));
+
+        Gate.Result r = gate();
+
+        assertFalse(failedWith(r, ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC), r.failures.toString());
+        assertTrue(
+                r.concerns.stream().anyMatch(c -> c.code.equals(ErrorCode.GATE_RELOCKED.name())),
+                r.concerns.toString());
+    }
 }

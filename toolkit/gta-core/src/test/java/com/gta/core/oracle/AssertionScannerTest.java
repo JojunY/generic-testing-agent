@@ -44,6 +44,40 @@ class AssertionScannerTest {
     }
 
     @Test
+    void shouldNotLockTheCommentsOfAnAssertion() throws Exception {
+        String commented = TEST.replace(
+                "assertThat(total).isEqualTo(\"99.99\");",
+                "assertThat(total)\n            // the gateway answers\n            .isEqualTo(/* net */ \"99.99\");");
+        AssertionScanner.ScenarioOracle plain = AssertionScanner.scan(write(TEST), "order.create/s02", null);
+        AssertionScanner.ScenarioOracle withComments =
+                AssertionScanner.scan(write(commented), "order.create/s02", null);
+
+        assertEquals(plain.assertionStatements(), withComments.assertionStatements());
+        assertEquals(plain.watchedHash(), withComments.watchedHash(), "a comment is no input either");
+    }
+
+    @Test
+    void shouldReadAnEscapedStringAsTheValueItAsserts() throws Exception {
+        String json = TEST.replace(
+                "assertThat(total).isEqualTo(\"99.99\");",
+                "assertThat(body).isEqualTo(\"{\\\"status\\\":\\\"PENDING\\\"}\");");
+        AssertionScanner.ScenarioOracle o = AssertionScanner.scan(write(json), "order.create/s02", null);
+        List<String> then = List.of("{\"status\":\"PENDING\"}");
+
+        assertEquals(List.of(), AssertionScanner.missingThenLiterals(then, o.tokens()));
+        assertEquals(
+                List.of("assertThat(body).isEqualTo(\"{\\\"status\\\":\\\"PENDING\\\"}\")"),
+                OracleLock.lockedStatements(o.assertionStatements(), then),
+                "the assertion of the value is locked");
+    }
+
+    private Path write(String source) throws Exception {
+        Path file = dir.resolve("OrderIT.java");
+        Files.writeString(file, source);
+        return file;
+    }
+
+    @Test
     void shouldCollectExpectedValuesFromAssertionsOfTheScenarioOnly() throws Exception {
         AssertionScanner.ScenarioOracle o = scan(TEST);
 
@@ -52,6 +86,33 @@ class AssertionScannerTest {
                 o.tokens().containsAll(List.of("201", "50.00", "CREATED")),
                 o.tokens().toString());
         assertFalse(o.tokens().contains("99.99"), "other scenario leaked in");
+    }
+
+    @Test
+    void shouldNeitherCountNorLockWaitBoundsAndTimeouts() throws Exception {
+        String src = """
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldCreate() {
+                        await().atMost(Duration.ofSeconds(5)).pollInterval(200, MILLISECONDS)
+                                .untilAsserted(() -> assertThat(repo.count()).isEqualTo(1));
+                        assertTimeoutPreemptively(Duration.ofMillis(500), () -> service.create());
+                        verify(producer, timeout(3000)).send("orders", payload);
+                    }
+                }
+                """;
+        AssertionScanner.ScenarioOracle o = scan(src);
+        AssertionScanner.ScenarioOracle longer = scan(src.replace("ofSeconds(5)", "ofSeconds(10)")
+                .replace("200", "500")
+                .replace("ofMillis(500)", "ofMillis(900)")
+                .replace("timeout(3000)", "timeout(9000)"));
+
+        assertEquals(
+                List.of("5", "500"),
+                AssertionScanner.missingThenLiterals(List.of("5", "500", "orders"), o.tokens()),
+                "a wait bound or a timeout is not an asserted value: " + o.tokens());
+        assertEquals(o.assertionStatements(), longer.assertionStatements(), "a longer wait is a normal repair");
     }
 
     @Test
@@ -121,6 +182,16 @@ class AssertionScannerTest {
                 AssertionScanner.scan(test, "order.create/s01", dir.resolve("resources"))
                         .watchedHash(),
                 "a class-level @Sql");
+    }
+
+    @Test
+    void shouldKeepTheLastDigitOfAHexLiteral() throws Exception {
+        AssertionScanner.ScenarioOracle o = scanSource("""
+                    @Test @Tag("scenario:order.create/s01")
+                    void should() { assertThat(flags).isEqualTo(0xFF); assertThat(id).isEqualTo(7L); }
+                """);
+
+        assertTrue(o.tokens().containsAll(List.of("0xFF", "7")), o.tokens().toString());
     }
 
     @Test
@@ -197,11 +268,12 @@ class AssertionScannerTest {
                             {"id": 1}
                             \"\"\");
                         assertThat(response.count()).isEqualTo(3L);
+                        assertThat(response.flags()).isEqualTo(0xFF);
                     }
                 """);
 
         assertTrue(
-                o.tokens().containsAll(java.util.List.of("50.00", "201", "CREATED", "3")),
+                o.tokens().containsAll(java.util.List.of("50.00", "201", "CREATED", "3", "0xFF")),
                 o.tokens().toString());
         assertTrue(o.tokens().stream().anyMatch(t -> t.contains("\"id\": 1")), "text blocks are expected values");
         assertEquals(1, o.methods());
@@ -425,6 +497,36 @@ class AssertionScannerTest {
                 OracleLock.Verdict.STRUCTURAL_CHANGE,
                 tautology.verdict(),
                 "assertThat(404).isEqualTo(404) still holds the value but no longer checks the response");
+    }
+
+    @Test
+    void shouldLockABddThenWithItsSubject() throws Exception {
+        String body = """
+                    @Test @Tag("scenario:order.create/s01")
+                    void shouldRefuse() { then(order.status()).isEqualTo("PENDING"); }
+                """;
+        Lock lock = OracleLock.create(scanSource(body), List.of("PENDING"), "r1");
+
+        OracleLock.Check tautology =
+                OracleLock.check(lock, scanSource(body.replace("then(order.status())", "then(\"PENDING\")")));
+
+        assertEquals(OracleLock.Verdict.STRUCTURAL_CHANGE, tautology.verdict(), "then(x) is assertThat(x)");
+    }
+
+    @Test
+    void shouldLockAStepVerifierScriptWhole() throws Exception {
+        String body = """
+                    @Test @Tag("scenario:order.create/s01")
+                    void shouldStream() { StepVerifier.create(service.statuses()).expectNext("PENDING").verifyComplete(); }
+                """;
+        Lock lock = OracleLock.create(scanSource(body), List.of("PENDING"), "r1");
+
+        assertEquals(1, lock.statements.size(), "expectNext holds the expected value: " + lock.statements);
+        assertEquals(
+                OracleLock.Verdict.STRUCTURAL_CHANGE,
+                OracleLock.check(lock, scanSource(body.replace("service.statuses()", "Flux.just(\"PENDING\")")))
+                        .verdict(),
+                "a script over a constant no longer checks the service");
     }
 
     @Test

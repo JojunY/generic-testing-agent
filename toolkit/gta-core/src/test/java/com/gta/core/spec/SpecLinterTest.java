@@ -300,4 +300,25 @@ class SpecLinterTest {
                 issues.stream().anyMatch(i -> i.contains("order.create/q01") && i.contains("twice")),
                 issues.toString());
     }
+
+    @Test
+    void shouldRejectTwoOpenQuestionsWithTheSameNumber() throws Exception {
+        String question = """
+                <!-- gta: id=order.create/q02 impact=high affects=order.create/s02 -->
+                1. [high impact] Should a returning customer get the discount?
+                   - [ ] A) No (= current code)
+                   - [ ] B) Yes → s02 THEN discount `10.00` (recommended: keep it)
+                """;
+
+        List<String> issues = lint(SpecTestData.CREATE_ORDER.replace("## Findings", question + "\n## Findings"));
+
+        assertTrue(issues.stream().anyMatch(i -> i.contains("question 1: two open questions")), issues.toString());
+    }
+
+    @Test
+    void shouldRejectARiskThatIsNotANumber() throws Exception {
+        List<String> issues = lint(SpecTestData.CREATE_ORDER.replace("risk=6", "risk=high"));
+
+        assertTrue(issues.stream().anyMatch(i -> i.contains("risk must be probability")), issues.toString());
+    }
 }

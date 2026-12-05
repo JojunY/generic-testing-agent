@@ -50,7 +50,8 @@ final class ServiceMode {
     /**
      * The oldest parked decision that still applies becomes the pending one, its flow active; false when none is
      * parked. A domain's seed item belongs to every flow of the domain, so its decision can be parked once per flow:
-     * the copies left after the person settled one no longer apply and are dropped.
+     * the copies left after the person settled one no longer apply and are dropped, and their flows are queued again
+     * to go on with their other items.
      */
     static boolean unpark(WorkState st) {
         if (!MODE.equals(st.mode)) {
@@ -58,8 +59,10 @@ final class ServiceMode {
         }
         while (!st.parked.isEmpty()) {
             WorkState.Pending p = st.parked.remove(0);
-            if (("defect".equals(p.type) || "escalation".equals(p.type))
-                    && st.item(p.itemId).status != ItemStatus.NEEDS_HUMAN) {
+            if (settled(st, p)) {
+                if (!st.queue.contains(p.flowId)) {
+                    st.queue.add(p.flowId);
+                }
                 continue;
             }
             st.pending = p;
@@ -67,6 +70,16 @@ final class ServiceMode {
             return true;
         }
         return false;
+    }
+
+    /** Whether the person already settled the item's decision through another flow's copy of it. */
+    private static boolean settled(WorkState st, WorkState.Pending p) {
+        return switch (p.type) {
+            case "defect", "escalation" -> st.item(p.itemId).status != ItemStatus.NEEDS_HUMAN;
+            case "naming-conflict" ->
+                st.item(p.itemId).status != ItemStatus.PENDING || st.item(p.itemId).sharesDeveloperFile;
+            default -> false;
+        };
     }
 
     /** The flows of the parked decisions, for the status block. */

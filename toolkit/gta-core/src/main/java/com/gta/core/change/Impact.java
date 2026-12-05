@@ -54,7 +54,9 @@ public final class Impact {
             Path now = paths.root().resolve(file);
             Map<String, String> after;
             try {
-                after = parse(name, Files.exists(now) ? Files.readString(now, StandardCharsets.UTF_8) : "");
+                // decoded as git show's output is (UTF-8, a Latin-1 byte replaced), so an unchanged key reads alike
+                after = parse(
+                        name, Files.exists(now) ? new String(Files.readAllBytes(now), StandardCharsets.UTF_8) : "");
             } catch (IOException e) {
                 after = Map.of();
             }

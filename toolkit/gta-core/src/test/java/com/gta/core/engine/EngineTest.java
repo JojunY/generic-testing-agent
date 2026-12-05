@@ -236,6 +236,39 @@ class EngineTest {
     }
 
     @Test
+    void shouldNotTakeTheAuthorsTokenForTheReviewersVerdict() {
+        store.save(state(ItemStatus.AUTHORING));
+        runner.then(outcome("passed"));
+
+        engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(ItemStatus.REVIEWING, item().status);
+        assertEquals(
+                ErrorCode.STATE_STALE_SESSION,
+                assertThrows(GtaException.class, () -> engine().submitReview(ITEM, TOKEN, "accept", "looks fine"))
+                        .code(),
+                "plan §4.2: the review brief has its own token");
+    }
+
+    @Test
+    void shouldRefuseAPinThatHoldsAnotherFailureThanTheConfirmedOne() {
+        WorkState st = state(ItemStatus.REPAIRING);
+        WorkState.ItemState s = st.items.get(ITEM);
+        s.intentOverride = "known-defect";
+        s.lastError = ItemWorkflow.lastError(s, ErrorCode.TEST_ASSERTION_FAILED, "expected 1 order but was 2");
+        s.lastError.defectFingerprint = "a1b2c3d4e5f6";
+        store.save(st);
+        RunResult other = outcome("known-defect");
+        other.cases.get(0).message = "gta-known-defect:order.create/s01 (still failing as recorded: 0f0f0f0f0f0f)";
+        runner.then(other);
+
+        Map<String, Object> out = engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(ErrorCode.POLICY_UNCONFIRMED_KNOWN_DEFECT.name(), out.get("code"), out.toString());
+        assertEquals(ItemStatus.REPAIRING, item().status, "an unconfirmed failure is not pinned");
+    }
+
+    @Test
     void shouldRefuseAKnownDefectPinNoHumanConfirmed() {
         store.save(state(ItemStatus.AUTHORING));
         runner.then(outcome("known-defect"));
@@ -497,6 +530,14 @@ class EngineTest {
         old.tokens = List.of("201", "49.00");
         old.fingerprint = "000000000000";
         OracleShard.write(paths.oracleShard("order.create"), Map.of(ITEM, old));
+        WorkState st = new WorkState();
+        WorkState.ItemState passed = new WorkState.ItemState();
+        passed.id = ITEM;
+        passed.status = ItemStatus.PASSED;
+        passed.lock = new com.gta.core.oracle.Lock();
+        passed.lock.tokens = new ArrayList<>(List.of("201", "49.00"));
+        st.items.put(ITEM, passed);
+        new StateStore(paths).save(st);
 
         engine().relock(ITEM, "assertion style changed", "alice@corp");
 
@@ -510,6 +551,9 @@ class EngineTest {
                         .revision(),
                 now.scenarioRevision);
         assertTrue(now.relockedAt != null);
+        com.gta.core.oracle.Lock lock = new StateStore(paths).load().items.get(ITEM).lock;
+        assertEquals(now.tokens, lock.tokens, "a later repair is checked against the relocked values");
+        assertEquals(now.fingerprint, lock.fingerprint);
     }
 
     @Test
@@ -714,6 +758,14 @@ class EngineTest {
                     c.message = "JSON path \"$.discount\" expected:<10.0> but was:<0.0>";
                     c.code = ErrorCode.TEST_ASSERTION_FAILED.name();
                     c.sutReached = true;
+                }
+                if ("known-defect".equals(c.outcome)) {
+                    // what gta-junit reports for a pin that still fails as the person confirmed
+                    c.message = "gta-known-defect:" + sc + " (still failing as recorded: "
+                            + com.gta.core.run.FailureClassifier.knownDefectFingerprint(
+                                    "java.lang.AssertionError",
+                                    "JSON path \"$.discount\" expected:<10.0> but was:<0.0>")
+                            + ")";
                 }
                 r.cases.add(c);
             }
@@ -936,7 +988,32 @@ class EngineTest {
                     out.toString());
         }
 
-        private void session() throws Exception {
+        @Test
+        void shouldNotRevertTheOtherFlowsWorkWhenAnItemLeftMidWorkResumes() throws Exception {
+            approveAndSeed();
+            String s01 = FLOW + "/s01#component-01";
+            author("s01");
+
+            // the person turns to another flow while s01 is being written; its analyst writes a spec
+            Map<String, Object> other = loop().next("flow", "order.cancel", null, false);
+            assertEquals("analyze", other.get("node"), other.toString());
+            Path cancel = paths.spec("order.cancel");
+            Files.writeString(cancel, Files.readString(paths.spec(FLOW)).replace(FLOW, "order.cancel"));
+
+            Map<String, Object> back = loop().next("flow", FLOW, null, false);
+            assertEquals(s01, back.get("itemId"), back.toString());
+            Path test = root.resolve(TEST);
+            Files.createDirectories(test.getParent());
+            Files.writeString(test, Files.readString(SCRIPTED.resolve("OrderControllerIT.head.java.txt")) + "}\n");
+            addMethod("s01.method.java.txt");
+            Map<String, Object> out = loop().submitItem(s01, token(back));
+
+            assertTrue(String.valueOf(out.get("result")).startsWith("passed"), out.toString());
+            assertTrue(Files.exists(cancel), "the other flow's spec is not s01's change to revert");
+        }
+
+        /** Approves the order flow's spec and passes the domain's seed item. */
+        private void approveAndSeed() throws Exception {
             // analyze: spec R1 with one high-impact question
             Map<String, Object> out = loop().next("flow", FLOW, null, false);
             assertEquals("analyze", out.get("node"), out.toString());
@@ -971,6 +1048,11 @@ class EngineTest {
             Files.copy(SCRIPTED.resolve("OrderApplicationIT.java.txt"), seed);
             out = loop().submitItem("order#foundation-01", token(out));
             assertTrue(String.valueOf(out.get("result")).startsWith("passed"), out.toString());
+        }
+
+        private void session() throws Exception {
+            approveAndSeed();
+            Map<String, Object> out;
 
             // s01: the oracle locks on the THEN values; a production edit is reverted
             out = author("s01");
@@ -985,6 +1067,12 @@ class EngineTest {
             assertEquals("modified", loop().check(s01, token(out)).get("oracleLock"), "a locked value was changed");
             Files.writeString(test, Files.readString(test).replace("value(51.00)", "value(50.00)"));
             Path app = root.resolve("src/main/java/com/example/order/OrderApplication.java");
+            Files.writeString(app, Files.readString(app) + "// out of scope\n");
+            assertEquals(
+                    List.of("src/main/java/com/example/order/OrderApplication.java"),
+                    loop().check(s01, token(out)).get("outOfScopeReverted"),
+                    "the change check runs on every check, not only on submit (plan §5.8)");
+            assertTrue(git("diff", "--quiet", "--", "src/main").ok(), "the check ran on the reverted tree");
             Files.writeString(app, Files.readString(app) + "// out of scope\n");
             assertEquals(
                     ErrorCode.POLICY_OUT_OF_SCOPE_CHANGE.name(),

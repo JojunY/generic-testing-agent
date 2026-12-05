@@ -125,7 +125,11 @@ final class Triage {
             st.move(s, ItemStatus.PENDING);
             s.attempts = 0;
             s.checks = 0; // a retry is a fresh start: the check budget too
-            s.lastError = null;
+            if ("known-defect".equals(s.intentOverride) && s.lastError != null) {
+                s.lastError.repeats = 0; // a retried pin still names the confirmed failure in @KnownDefect(failure)
+            } else {
+                s.lastError = null;
+            }
             st.consecutiveFailures = 0;
             msg = "item reset; it will be retried";
         } else if ("escalation".equals(p.type) && letter.equals("B")) {
@@ -169,6 +173,11 @@ final class Triage {
                 s.reason =
                         ("flaky".equals(verdict) ? "flaky: only waiting/synchronisation may change. " : "test defect: ")
                                 + reason;
+                // plan §5.4: the same error fingerprint twice in a row stops the item, after triage too
+                if (s.lastError != null && s.lastError.repeats >= 2) {
+                    return ctx.items.needsHuman(
+                            st, item, s, "the same failure happened twice in a row: " + s.lastError.code);
+                }
                 if (s.attempts >= config.budgets.maxAttemptsPerItem) {
                     return ctx.items.needsHuman(st, item, s, "repair attempts exhausted after triage: " + reason);
                 }

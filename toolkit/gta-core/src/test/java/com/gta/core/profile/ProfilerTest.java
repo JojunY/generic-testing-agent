@@ -92,6 +92,29 @@ class ProfilerTest {
     }
 
     @Test
+    void shouldGiveAMethodNamedInChineseAValidFlowId() throws Exception {
+        source("com/acme/order/api/RefundController.java", """
+                package com.acme.order.api;
+                @RestController
+                public class RefundController {
+                    @PostMapping("/refunds")
+                    public Object 退款() { return null; }
+                    @GetMapping("/refunds/{id}")
+                    public Object 查询退款() { return null; }
+                }
+                """);
+
+        List<String> refunds = Profiler.profile(root, CapabilityRegistry.loadBundled(), "auto").entrypoints.stream()
+                .map(e -> e.flowId)
+                .filter(id -> id.startsWith("refund."))
+                .toList();
+
+        assertEquals(List.of("refund.http", "refund.http-2"), refunds);
+        refunds.forEach(
+                id -> assertTrue(com.gta.core.util.Ids.FLOW_ID.matcher(id).matches(), id));
+    }
+
+    @Test
     void shouldShortenAFlowNameThatRepeatsItsDomainUnlessItHasASpecOrTheNameIsTaken() {
         List<ServiceProfile.EntryPoint> entries = List.of(
                 entry("borrow.book-borrow"),
@@ -118,6 +141,30 @@ class ProfilerTest {
         assertEquals("/api/orders/{id}", Profiler.httpPath("/api/orders", "{id}"));
         assertEquals("/api/orders", Profiler.httpPath("/api/orders/", ""));
         assertEquals("/", Profiler.httpPath("", ""));
+    }
+
+    @Test
+    void shouldTakeTheVerbOfARequestMappingFromItsMethodAttribute() throws Exception {
+        source("com/acme/order/api/LegacyController.java", """
+                package com.acme.order.api;
+                @RestController
+                @RequestMapping("/api/legacy")
+                public class LegacyController {
+                    @RequestMapping(value = "/{id}", method = RequestMethod.GET)
+                    public Object get() { return null; }
+                    @RequestMapping(method = {RequestMethod.POST})
+                    public Object post() { return null; }
+                    @RequestMapping(value = "/any", method = {RequestMethod.GET, RequestMethod.PUT})
+                    public Object both() { return null; }
+                }
+                """);
+        Map<String, ServiceProfile.EntryPoint> flows =
+                byFlowId(Profiler.profile(root, CapabilityRegistry.loadBundled(), "auto"));
+
+        assertEquals("GET", flows.get("legacy.get").httpMethod);
+        assertEquals(2, flows.get("legacy.get").risk, "a read is lower risk than a write");
+        assertEquals("POST", flows.get("legacy.post").httpMethod);
+        assertEquals("ANY", flows.get("legacy.both").httpMethod, "several verbs are not one of them");
     }
 
     @Test

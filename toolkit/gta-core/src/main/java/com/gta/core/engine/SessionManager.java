@@ -47,24 +47,7 @@ final class SessionManager {
             if (interrupted) {
                 for (WorkState.ItemState s : st.items.values()) {
                     if (s.status == ItemStatus.AUTHORING || s.status == ItemStatus.REPAIRING) {
-                        Path backup = paths.recover().resolve(Ids.itemKey(s.id) + "-" + now.getEpochSecond());
-                        try {
-                            PlanItem item = store.planItem(s.id);
-                            ChangeChecker cc = new ChangeChecker(paths);
-                            if (s.baseline != null) {
-                                cc.changedSince(s.baseline).stream()
-                                        .filter(f -> ChangeChecker.matchesAny(f, item.ownsFiles))
-                                        .forEach(f -> cc.backup(f, backup));
-                            }
-                        } catch (GtaException ignored) {
-                            // item not in plan any more
-                        } catch (UncheckedIOException backupFailed) {
-                            recovered.put(
-                                    s.id + " (backup)",
-                                    "failed: " + backupFailed.getCause().getMessage());
-                        }
-                        st.move(s, ItemStatus.PENDING);
-                        recovered.put(s.id, "reset to pending; files backed up to " + paths.rel(backup));
+                        resetEditing(st, s, now, recovered);
                     }
                 }
             } else if (st.session != null) {
@@ -95,6 +78,7 @@ final class SessionManager {
             }
             // a brief or review round of an earlier session is stale (plan §5.2): the next dispatch issues new tokens
             st.items.values().forEach(s -> s.token = null);
+            st.specWork.values().forEach(w -> w.token = null);
             WorkState.Session session = new WorkState.Session();
             session.id = Ids.newSessionId();
             session.startedAt = now.toString();
@@ -106,6 +90,50 @@ final class SessionManager {
         }
         st.session.lastSeenAt = now.toString();
         return recovered;
+    }
+
+    /** An item an agent was editing goes back to pending; the files it changed in its scope are backed up first. */
+    private void resetEditing(WorkState st, WorkState.ItemState s, Instant now, Map<String, Object> recovered) {
+        Path backup = paths.recover().resolve(Ids.itemKey(s.id) + "-" + now.getEpochSecond());
+        try {
+            PlanItem item = store.planItem(s.id);
+            ChangeChecker cc = new ChangeChecker(paths);
+            if (s.baseline != null) {
+                cc.changedSince(s.baseline).stream()
+                        .filter(f -> ChangeChecker.matchesAny(f, item.ownsFiles))
+                        .forEach(f -> cc.backup(f, backup));
+            }
+        } catch (GtaException ignored) {
+            // item not in plan any more
+        } catch (UncheckedIOException backupFailed) {
+            recovered.put(
+                    s.id + " (backup)", "failed: " + backupFailed.getCause().getMessage());
+        }
+        st.move(s, ItemStatus.PENDING);
+        recovered.put(s.id, "reset to pending; files backed up to " + paths.rel(backup));
+    }
+
+    /**
+     * The person moves to another flow ({@code --target}, incident or service mode) while items are mid-work. Their
+     * scope baselines would count what the other flow changes before they come back as their own and revert it, so
+     * they are treated as interrupted: an item an agent was editing goes back to pending, and a review round runs its
+     * test again first.
+     */
+    void leaveFlow(WorkState st, Map<String, Object> recovered) {
+        Instant now = Instant.now();
+        ChangeChecker cc = new ChangeChecker(paths);
+        for (WorkState.ItemState s : st.items.values()) {
+            if (s.status == ItemStatus.AUTHORING || s.status == ItemStatus.REPAIRING) {
+                resetEditing(st, s, now, recovered);
+            } else if ((s.status == ItemStatus.REVIEWING || s.status == ItemStatus.TRIAGING)
+                    && s.reviewBaseline != null) {
+                st.move(s, ItemStatus.PENDING);
+                st.move(s, ItemStatus.VERIFYING);
+                s.baseline = cc.capture();
+                s.reviewBaseline = null;
+                recovered.put(s.id, "left for another flow: its test runs again first");
+            }
+        }
     }
 
     /** An unreadable timestamp (e.g. a hand-edited state file) counts as idle, so the session can be taken over. */

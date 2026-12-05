@@ -87,6 +87,7 @@ public final class SurefireReportParser {
                 boolean failedInReport = "failed".equals(c.outcome) || "error".equals(c.outcome);
                 if ("known-defect".equals(n.path("outcome").asText()) && !failedInReport) {
                     c.outcome = "known-defect";
+                    c.message = n.path("message").asText(c.message); // names the fingerprint it still fails with
                 }
                 if (n.path("pinned").asBoolean(false)) {
                     // a pinned scenario gta-junit ran and judged against its fingerprint (KnownDefects): its verdict

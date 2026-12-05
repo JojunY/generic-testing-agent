@@ -96,4 +96,19 @@ class SpecEditorTest {
         assertTrue(text.contains("posts subtotal `50.00`"), text);
         assertTrue(text.contains("the total is `45.00`"), text);
     }
+
+    @Test
+    void shouldWriteARecordIntoTheAnswersSectionWhenAnotherSectionFollowsIt() {
+        String text = new SpecEditor(SpecTestData.CREATE_ORDER)
+                        .appendRecord(new CommentMeta("answer", List.of(new CommentMeta.Entry("round", "R1"))))
+                        .text()
+                + "\n## Notes\n\nadded by the analyst\n";
+
+        Spec s = SpecParser.parseText(new SpecEditor(text)
+                .appendRecord(new CommentMeta("approval", List.of(new CommentMeta.Entry("rev", "R2"))))
+                .text());
+
+        assertEquals(1, s.answers.size());
+        assertEquals(1, s.approvals.size(), "a record after the next heading would not count");
+    }
 }

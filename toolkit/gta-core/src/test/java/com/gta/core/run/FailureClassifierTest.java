@@ -59,6 +59,19 @@ class FailureClassifierTest {
     }
 
     @Test
+    void shouldSkipALambdaProxyFrameAndBlameTheTestBelowIt() {
+        TestOutcome c = failing(
+                "error",
+                "java.lang.NullPointerException",
+                "java.lang.NullPointerException\n\tat com.acme.order.OrderIT$$Lambda$5/791452441.apply(Unknown Source)\n"
+                        + "\tat com.acme.order.OrderIT.should(OrderIT.java:10)");
+
+        FailureClassifier.classify(c, PROD, TESTS);
+
+        assertEquals(ErrorCode.TEST_CODE_ERROR.name(), c.code, "791452441 is not a class: the test frame decides");
+    }
+
+    @Test
     void shouldIgnoreVolatileDetailsInTheFingerprint() {
         String a = FailureClassifier.fingerprint(
                 "TEST_ASSERTION_FAILED",
@@ -72,6 +85,16 @@ class FailureClassifierTest {
 
         assertEquals(a, b);
         assertNotEquals(a, c, "a different actual value is a different failure");
+    }
+
+    @Test
+    void shouldIgnoreTheRunIdInTheFingerprint() {
+        String a = FailureClassifier.fingerprint(
+                "TEST_TIMEOUT", "timed out — see .gta/work/runs/r20261103121500-a1b2c3d-x2p8/maven.log");
+        String b = FailureClassifier.fingerprint(
+                "TEST_TIMEOUT", "timed out — see .gta/work/runs/r20261103124501-a1b2c3d-k9m3/maven.log");
+
+        assertEquals(a, b, "every run writes its log to a new folder; the same timeout is the same failure");
     }
 
     @Test
@@ -132,6 +155,18 @@ class FailureClassifierTest {
 
         assertEquals(ErrorCode.TEST_SETUP_ERROR.name(), c.code);
         assertFalse(c.sutReached, "the system under test was never reached");
+    }
+
+    @Test
+    void shouldCallACucumberGlueFailureASetupError() {
+        TestOutcome c = failing(
+                "error",
+                "io.cucumber.core.backend.CucumberBackendException",
+                "\tat io.cucumber.spring.SpringFactory.start(SpringFactory.java:1)\n\tat org.junit.Runner.run(Runner.java:2)");
+
+        FailureClassifier.classify(c, PROD, TESTS);
+
+        assertEquals(ErrorCode.TEST_SETUP_ERROR.name(), c.code);
     }
 
     @Test

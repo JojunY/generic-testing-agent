@@ -87,6 +87,12 @@ final class ItemWorkflow {
     Dispatch dispatch(WorkState st, Spec spec, ServiceProfile profile, List<PlanItem> items) {
         // pause the run, but never before the person has been asked about the items that wait for them
         boolean decisionWaiting = items.stream().anyMatch(i -> st.items.get(i.id).status == ItemStatus.NEEDS_HUMAN);
+        if (st.consecutiveFailures >= config.budgets.maxConsecutiveFailures
+                && st.parked.isEmpty()
+                && st.items.values().stream().noneMatch(s -> s.status == ItemStatus.NEEDS_HUMAN)) {
+            // the items that paused the run are gone undecided (abort --flow, a replan): nothing is left to resolve
+            st.consecutiveFailures = 0;
+        }
         if (st.consecutiveFailures >= config.budgets.maxConsecutiveFailures && !decisionWaiting) {
             return Dispatch.of(
                     node(
@@ -325,10 +331,23 @@ final class ItemWorkflow {
             }
             s.checks++;
             PlanItem item = store.planItem(itemId);
+            Map<String, Object> out = new LinkedHashMap<>();
+            // the change check runs on every check too (plan §5.8): the test runs on the tree submit will see
+            ChangeChecker.Result scope = new ChangeChecker(paths)
+                    .check(
+                            s.baseline,
+                            item.ownsFiles,
+                            paths.recover().resolve(Ids.itemKey(item.id) + "-check-" + st.seq + "-" + s.checks),
+                            true);
+            if (!scope.ok()) {
+                out.put("outOfScopeReverted", scope.restored());
+                if (!scope.unrestorable().isEmpty()) {
+                    out.put("outOfScopeNotRestorable", scope.unrestorable());
+                }
+            }
             String runId = Ids.newRunId(git.head());
             RunResult run = ctx.runs.runItem(runId, item, false, false);
             AssertionScanner.ScenarioOracle oracle = ctx.runs.scanOracle(item);
-            Map<String, Object> out = new LinkedHashMap<>();
             out.put("runId", runId);
             out.put("checksLeft", config.budgets.maxChecksPerItem - s.checks);
             out.putAll(TestRuns.summarize(run));
@@ -588,6 +607,23 @@ final class ItemWorkflow {
                                 + " hook calling KnownDefects.abortPinnedOutsideGta(scenario.getSourceTagNames()) to the"
                                 + " glue (see the brief)");
             }
+            // the pin must hold the failure the person confirmed, not any failure (an empty failure= pins any)
+            String confirmed = s.lastError == null ? null : s.lastError.defectFingerprint;
+            List<String> otherFailure = run.cases.stream()
+                    .filter(c -> confirmed != null
+                            && (c.message == null || !c.message.contains("still failing as recorded: " + confirmed)))
+                    .map(c -> c.method + ": " + c.message)
+                    .toList();
+            if (!otherFailure.isEmpty()) {
+                return fail(
+                        st,
+                        item,
+                        s,
+                        ErrorCode.POLICY_UNCONFIRMED_KNOWN_DEFECT,
+                        "The pin does not hold the confirmed failure " + confirmed + ": " + otherFailure
+                                + ". Write @KnownDefect(failure = \"" + confirmed + "\") and keep the test failing"
+                                + " for the confirmed reason");
+            }
             st.move(s, ItemStatus.DEFECT_FOUND);
             ctx.committer.commitItem(st, item, s, runId, "pin known defect " + item.ref);
             ctx.escalations.writeEscalation(
@@ -645,6 +681,7 @@ final class ItemWorkflow {
             }
             if (config.qualityGates.oracleReview && !item.isFoundation()) {
                 s.reviewBaseline = new ChangeChecker(paths).capture(); // the tree that ran is the one reviewed
+                s.token = null; // the author's token is spent: the verdict needs the reviewer's own (plan §4.2)
                 st.move(s, ItemStatus.REVIEWING);
                 return result(
                         "passed run " + runId + "; waiting for the reviewer's oracle review", Map.of("runId", runId));
@@ -683,6 +720,7 @@ final class ItemWorkflow {
         st.event(false, "ev.test.failed", item.ref, oneLine(message));
         st.event(true, consistent == 2 ? "chk.reruns" : "chk.flaky", item.ref);
         s.reviewBaseline = new ChangeChecker(paths).capture(); // the tree that ran is the one triaged
+        s.token = null; // the author's token is spent: the triage needs the reviewer's own (plan §4.2)
         st.move(s, ItemStatus.TRIAGING);
         return result(
                 code.name() + " (" + (consistent == 2 ? "reproducible" : "flaky: " + consistent + "/2 re-runs failed")

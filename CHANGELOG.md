@@ -33,6 +33,26 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- Moving to another flow (`--target`, incident or service mode) while an item is mid-work treats the item as interrupted: it goes back to pending (its files backed up), or its review round runs the test again first. Its old scope baseline used to count the other flow's uncommitted work as its own and revert it.
+- Service mode: a parked copy of a seed item's decision that the person settled through another flow is dropped and its flow goes on with its other items; it used to stop that flow, and a naming conflict was asked once per flow.
+- The impact of a PR no longer lists every key of a Latin-1 `.properties` file as changed.
+- A hex literal keeps its last digit in the assertion scan (`0xFF` stayed `0xF`, a false oracle mismatch).
+- `payment.payment-on` keeps its name: only a listener's bare `on` would be left (plan §9.4).
+- `scripts/install-local.sh` prints init's report, which lists the files with comments to merge by hand.
+- Fixes from earlier review branches that were never merged:
+  - scope check: the deleted source of a file a foreign commit renamed is listed, and a foreign commit that touched only ignored files is reported; `gtaw check` runs the change check on every check (plan §5.8);
+  - oracle lock: the subject of an AssertJ BDD `then(x)` is kept and a `StepVerifier` script is locked whole (relock such assertions once); comments are not locked text; a string with escapes is read as its value; Awaitility and timeout durations are not expected values;
+  - answers: an own answer after a pick on the same line (`1A 2: retry twice`) is read; the Chinese approval word directly before `<flow>@R<n>` is an approval;
+  - a new session invalidates the analyst's token too, and the author's token is spent when the item goes to review or triage (plan §4.2, §5.2);
+  - `gtaw relock` updates the item's working lock; an item commit keeps the relock record when the locked assertions did not change; gate ③ checks a relock against the tokens it records;
+  - gate ②: a new or changed scenario needs its locked test to run and pass, not only a shard entry;
+  - an escalated known-defect pin that is retried keeps the confirmed failure's fingerprint, and a pin must hold it;
+  - the same failure twice stops an item after triage and on timeouts too (a timeout's fingerprint ignores the run id); Maven runs keep Surefire's full stack trace, so a failure in `src/main` goes to triage;
+  - the can-fail check runs only the scenario's own tests; Cucumber-only frames are a setup error; a catching test skipped or timed out on the PR's base is "unknown" there;
+  - `SpecEditor.appendRecord` writes into the Answers section when another section follows it; removing a Cucumber scenario keeps the next one's comments; the linter refuses open questions that share a number and a risk that is not a number; a title saying "quote" no longer downgrades a documented citation;
+  - `@RequestMapping(method = GET)` is profiled as GET, not ANY; a method named in Chinese gets a valid flowId;
+  - the report shows an unreadable oracle shard instead of failing; an item commit names a `pom.xml` it left uncommitted;
+  - CLI: `--help` works on every subcommand; `init` merges a JSON file with a BOM, accepts a Gradle root with only `settings.gradle(.kts)`, and normalizes `build.module` in the CI gate; the gate workflow runs the gate and the PR comment when tests fail; `Git.changedLines` counts an ISO-8859-1 file's lines.
 - PR mode goes on to the next affected flow after an explain-only or blocked one, instead of returning "done" for the same flow on every `/gta`.
 - A naming conflict answered "add gta's tests to it" covers every item of that test class: a later item no longer commits the developer's uncommitted edits once gta's first test (with `@Tag("gta")`) is in the class.
 - A Java 8 lambda frame (`X$$Lambda$1/123.apply`) is no longer read as a class named `123`, which sent errors in test code to triage instead of repair.

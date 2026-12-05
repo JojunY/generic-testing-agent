@@ -3,7 +3,6 @@ package com.gta.core.util;
 import com.gta.core.error.ErrorCode;
 import com.gta.core.error.GtaException;
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -14,7 +13,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.stream.Stream;
 
 /**
  * Thin git wrapper. Only gtaw performs git writes; agents never do (plan §5.2).
@@ -128,8 +126,9 @@ public final class Git {
                     "The baseline commit " + since + " no longer exists or is no longer in the history of HEAD",
                     "History was rewritten since the brief. Run ./gtaw next --takeover to restart the item from the current HEAD");
         }
-        ProcessRunner.Result log =
-                git("log", "--reverse", "-m", "--first-parent", "--name-only", "--format=%x1e%H", range);
+        // --no-renames: a rename lists only its destination, which hides the deleted source
+        ProcessRunner.Result log = git(
+                "log", "--reverse", "-m", "--first-parent", "--no-renames", "--name-only", "--format=%x1e%H", range);
         if (!log.ok()) {
             throw failed("log", log);
         }
@@ -185,7 +184,7 @@ public final class Git {
     }
 
     public List<String> changedFiles(String baseRef) {
-        ProcessRunner.Result r = git("diff", "--name-only", baseRef + "...HEAD");
+        ProcessRunner.Result r = git("diff", "--name-only", "--no-renames", baseRef + "...HEAD");
         if (!r.ok()) {
             throw failed("diff " + baseRef + "...HEAD", r);
         }
@@ -209,12 +208,22 @@ public final class Git {
     public java.util.Set<Integer> changedLines(String baseRef, String path) {
         if (!isTracked(path)) {
             Set<Integer> all = new TreeSet<>();
-            try (Stream<String> lines = Files.lines(root.resolve(path))) {
-                long n = lines.count();
+            try {
+                // counted on bytes: a source file in ISO-8859-1 has its lines too
+                byte[] bytes = Files.readAllBytes(root.resolve(path));
+                int n = 0;
+                for (byte b : bytes) {
+                    if (b == '\n') {
+                        n++;
+                    }
+                }
+                if (bytes.length > 0 && bytes[bytes.length - 1] != '\n') {
+                    n++; // a last line without a line break
+                }
                 for (int i = 1; i <= n; i++) {
                     all.add(i);
                 }
-            } catch (IOException | UncheckedIOException e) {
+            } catch (IOException e) {
                 // unreadable: no lines
             }
             return all;

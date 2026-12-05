@@ -116,6 +116,18 @@ class TriageTest {
     }
 
     @Test
+    void shouldGoToAHumanWhenTheSameFailureRepeatsAfterTriage() {
+        ctx.config.budgets.maxAttemptsPerItem = 5;
+        failedWith("expected 201 but was 500");
+        failedWith("expected 201 but was 500");
+
+        ctx.triage.applyTriage(st, item("observed"), s, "test-defect", "still wrong");
+
+        assertEquals(ItemStatus.NEEDS_HUMAN, s.status, "the same error fingerprint twice in a row stops the item");
+        assertTrue(s.reason.contains("twice in a row"), s.reason);
+    }
+
+    @Test
     void shouldRefuseAProductDefectOnAnExpectationNoHumanBacked() {
         GtaException e = assertThrows(
                 GtaException.class,
@@ -265,10 +277,50 @@ class TriageTest {
     }
 
     @Test
+    void shouldKeepTheConfirmedDefectsFingerprintWhenAnEscalatedPinIsRetried() {
+        s.intentOverride = "known-defect";
+        s.lastError = ItemWorkflow.lastError(s, ErrorCode.TEST_CODE_ERROR, "cannot find symbol KnownDefect");
+        s.lastError.defectFingerprint = "a1b2c3d4e5f6";
+        s.lastError.repeats = 2;
+
+        decide("escalation", "A");
+
+        assertEquals(ItemStatus.PENDING, s.status);
+        assertEquals(
+                "a1b2c3d4e5f6", s.lastError.defectFingerprint, "the retried pin still names the confirmed failure");
+        assertEquals(0, s.lastError.repeats, "a retry is a fresh start: the same failure once more is not a repeat");
+    }
+
+    @Test
     void shouldRefuseALetterThatIsNotOffered() {
         assertThrows(GtaException.class, () -> decide("escalation", "C"));
         assertThrows(GtaException.class, () -> decide("naming-conflict", "D"));
         assertThrows(GtaException.class, () -> decide("escalation", "R1: 1A"));
+    }
+
+    @Test
+    void shouldShareTheDeveloperFileForEveryItemThatWritesIntoIt() {
+        PlanItem second = item("observed");
+        second.id = "order.create/s02#component-01";
+        second.ref = "order.create/s02";
+        PlanItem elsewhere = item("observed");
+        elsewhere.id = "order.create/s03#unit-01";
+        elsewhere.testClass = "com.acme.order.OrderServiceTest";
+        store.savePlan(List.of(item("observed"), second, elsewhere));
+        for (PlanItem i : List.of(second, elsewhere)) {
+            WorkState.ItemState other = new WorkState.ItemState();
+            other.id = i.id;
+            other.status = ItemStatus.PENDING;
+            st.items.put(i.id, other);
+        }
+
+        decide("naming-conflict", "A");
+
+        assertTrue(s.sharesDeveloperFile);
+        assertTrue(
+                st.items.get(second.id).sharesDeveloperFile,
+                "the next item sees gta's tag in the file and is not asked, yet the developer's edits are still there");
+        assertEquals(false, st.items.get(elsewhere.id).sharesDeveloperFile);
     }
 
     @Test

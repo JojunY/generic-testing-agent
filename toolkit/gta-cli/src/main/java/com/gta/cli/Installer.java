@@ -78,11 +78,10 @@ public final class Installer {
                     "--platform must be copilot or opencode",
                     "Pick the folder your team uses");
         }
-        if (!Files.exists(root.resolve("pom.xml"))
-                && com.gta.core.profile.PomInfo.gradleBuildFile(root).isEmpty()) {
+        if (!Files.exists(root.resolve("pom.xml")) && !com.gta.core.profile.PomInfo.isGradleRoot(root)) {
             throw new GtaException(
                     ErrorCode.ENV_UNSUPPORTED_BUILD,
-                    "No pom.xml or build.gradle(.kts) in " + root,
+                    "No pom.xml, build.gradle(.kts) or settings.gradle(.kts) in " + root,
                     "Run init in the root of the service's Maven or Gradle build");
         }
         @SuppressWarnings("unchecked")
@@ -237,8 +236,9 @@ public final class Installer {
         } catch (GtaException e) {
             config = new GtaConfig();
         }
-        String module = config.build.module;
-        boolean gradle = com.gta.core.run.GradleRunner.selected(paths.withModule(module), config);
+        GtaPaths service = paths.withModule(config.build.module); // "./order-api/" is order-api, as everywhere
+        String module = service.module();
+        boolean gradle = com.gta.core.run.GradleRunner.selected(service, config);
         String reports;
         String build;
         if (gradle) {
@@ -340,7 +340,8 @@ public final class Installer {
     JsonMerge mergedJson(Path target, String incoming) {
         try {
             JsonNode add = Json.MAPPER.readTree(incoming);
-            Optional<String> text = read(target);
+            // a file saved by PowerShell 5.1 or Notepad starts with a BOM, which VS Code and OpenCode accept
+            Optional<String> text = read(target).map(t -> t.startsWith("\uFEFF") ? t.substring(1) : t);
             if (text.isEmpty() || text.get().isBlank()) {
                 return new JsonMerge(PRETTY.writeValueAsString(add) + "\n", null);
             }

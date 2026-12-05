@@ -62,10 +62,9 @@ final class ItemCommitter {
         for (String own : s.written) {
             if (!changedSince.contains(own)
                     && baseline.dirty.containsKey(own)
-                    && !s.sharesDeveloperFile
-                    && isTestCode(own)
                     && ChangeChecker.matchesAny(own, item.ownsFiles)) {
-                files.add(own);
+                // the retry's baseline cannot tell gta's edit of a pom.xml from the developer's: they commit it
+                (isTestCode(own) && !s.sharesDeveloperFile ? files : mixed).add(own);
             }
         }
         if (!mixed.isEmpty()) {
@@ -88,6 +87,13 @@ final class ItemCommitter {
             e.testClass = item.testClass;
             e.intent = item.intent;
             e.source = item.oracle.source;
+            OracleShard.Entry old = shard.get(item.id);
+            if (old != null && old.relockedBy != null && e.fingerprint.equals(old.fingerprint)) {
+                // the same locked assertions: the human's relock record stays, so the gate still sees who relocked
+                e.relockedBy = old.relockedBy;
+                e.reason = old.reason;
+                e.relockedAt = old.relockedAt;
+            }
             shard.put(item.id, e);
             OracleShard.write(shardPath, shard);
             files.add(paths.rel(shardPath));

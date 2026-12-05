@@ -49,6 +49,19 @@ class InstallerTest {
     }
 
     @Test
+    void shouldMergeASettingsFileThatStartsWithAByteOrderMark() throws Exception {
+        // PowerShell 5.1 and Notepad write UTF-8 with a BOM; VS Code reads such a file
+        Files.writeString(root.resolve(".vscode/settings.json"), "﻿{ \"editor.tabSize\": 4 }\n");
+
+        new Installer(root).install("copilot", null, null, false);
+
+        JsonNode settings =
+                Json.MAPPER.readTree(root.resolve(".vscode/settings.json").toFile());
+        assertEquals(4, settings.get("editor.tabSize").asInt());
+        assertTrue(settings.get("chat.tools.terminal.autoApprove").size() > 0);
+    }
+
+    @Test
     void shouldNotRewriteJsoncButReportTheKeysToAdd() throws Exception {
         String jsonc = """
                 {
@@ -200,6 +213,24 @@ class InstallerTest {
     }
 
     @Test
+    void shouldNormaliseTheModuleInTheCiGateAsGtawDoes() throws Exception {
+        Files.delete(root.resolve("pom.xml"));
+        Files.writeString(root.resolve("settings.gradle.kts"), "include(\"services:order-api\")\n");
+        Files.writeString(root.resolve("build.gradle.kts"), "\n");
+        Files.createDirectories(root.resolve(".gta"));
+        Files.createDirectories(root.resolve("services/order-api"));
+        Files.writeString(root.resolve("services/order-api/build.gradle.kts"), "plugins { java }\n");
+        Files.writeString(root.resolve(".gta/config.json"), "{\"build\":{\"module\":\"./services/order-api/\"}}");
+        Files.writeString(root.resolve("gradlew"), "#!/bin/sh\n");
+
+        new Installer(root).install("copilot", null, null, false, true);
+
+        String gate = Files.readString(root.resolve(".github/workflows/gta-gate.yml"));
+        assertTrue(gate.contains("./gradlew --console=plain :services:order-api:test"), gate);
+        assertTrue(gate.contains("--reports services/order-api/build/test-results/test"), gate);
+    }
+
+    @Test
     void shouldInstallIntoAGradleServiceAndRunItsGateThroughGradle() throws Exception {
         Files.delete(root.resolve("pom.xml"));
         Files.writeString(root.resolve("build.gradle.kts"), "plugins { java }\n");
@@ -211,6 +242,18 @@ class InstallerTest {
         assertTrue(gate.contains("./gradlew --console=plain test"), gate);
         assertTrue(gate.contains("--reports build/test-results/test"), gate);
         assertTrue(gate.contains("cache: gradle"), gate);
+        assertFalse(gate.contains("surefire"), gate);
+    }
+
+    @Test
+    void shouldInstallIntoAGradleRootThatHasOnlySettingsGradle() throws Exception {
+        Files.delete(root.resolve("pom.xml"));
+        Files.writeString(root.resolve("settings.gradle.kts"), "include(\"app\")\n");
+
+        new Installer(root).install("copilot", null, null, false, true);
+
+        String gate = Files.readString(root.resolve(".github/workflows/gta-gate.yml"));
+        assertTrue(gate.contains("--console=plain"), gate);
         assertFalse(gate.contains("surefire"), gate);
     }
 
@@ -244,5 +287,26 @@ class InstallerTest {
         Map<String, Object> out = new Installer(root).install("opencode", null, null, true);
 
         assertEquals(null, out.get("conflicts"), "line ends are not an edit: " + out);
+    }
+
+    @Test
+    void shouldInstallIntoAGradleBuildWhoseRootHasOnlyASettingsFile() throws Exception {
+        Files.delete(root.resolve("pom.xml"));
+        Files.writeString(root.resolve("settings.gradle.kts"), "include(\"app\")\n");
+
+        new Installer(root).install("copilot", null, null, false, false);
+
+        assertTrue(Files.exists(root.resolve(".gta/managed-files.json")));
+    }
+
+    @Test
+    void shouldRunTheCiGateAndCommentAlsoWhenTestsFail() throws Exception {
+        new Installer(root).install("copilot", null, null, false, true);
+
+        String gate = Files.readString(root.resolve(".github/workflows/gta-gate.yml"));
+        for (String step : List.of("- name: gta gate\n", "- name: Comment on the PR\n")) {
+            int at = gate.indexOf(step) + step.length();
+            assertTrue(gate.startsWith("        if: ${{ !cancelled() }}", at), "a failing build skips " + step);
+        }
     }
 }

@@ -108,6 +108,7 @@ public final class Engine {
                 }
                 st.mode = mode;
             }
+            String leaving = st.activeFlow;
             ServiceProfile profile = ensureProfile(target != null || startPr || startService);
             Map<String, Object> prScope = null;
             if ("incident".equals(mode)) {
@@ -122,6 +123,9 @@ public final class Engine {
             } else if (startPr) {
                 prScope = ctx.pr.start(
                         st, profile, base == null ? ctx.sessionEnd.defaultBase() : base, intent, earlierPr);
+            }
+            if (leaving != null && !leaving.equals(st.activeFlow)) {
+                ctx.sessions.leaveFlow(st, recovered);
             }
             Map<String, Object> out = prScope != null && st.activeFlow == null
                     ? done("No flow is affected by the changes since " + prScope.get("base"), null)
@@ -233,11 +237,17 @@ public final class Engine {
      */
     private Map<String, Object> moveOn(WorkState st, ServiceProfile profile, String base) {
         String queued = PrMode.advance(st);
-        if (queued != null) {
-            st.activeFlow = queued;
-            return step(st, profile, base);
+        if (queued == null) {
+            if (ServiceMode.unpark(st)) {
+                return answerNode(st.pending);
+            }
+            queued = PrMode.advance(st); // a flow whose parked decision the person settled through another flow
         }
-        return ServiceMode.unpark(st) ? answerNode(st.pending) : null;
+        if (queued == null) {
+            return null;
+        }
+        st.activeFlow = queued;
+        return step(st, profile, base);
     }
 
     private Map<String, Object> flowStep(WorkState st, ServiceProfile profile, String base) {
@@ -576,6 +586,16 @@ public final class Engine {
             e.reason = reason;
             e.relockedAt = Instant.now().toString();
             OracleShard.write(shardPath, shard);
+            // the item's working lock follows: a later repair is checked, and committed, against the relocked values
+            WorkState st = store.load();
+            WorkState.ItemState s = st.items.get(itemId);
+            if (s != null && s.lock != null) {
+                s.lock.tokens = new ArrayList<>(e.tokens);
+                s.lock.statements = OracleLock.lockedStatements(oracle.assertionStatements(), e.tokens);
+                s.lock.fingerprint = e.fingerprint;
+                s.lock.watched = oracle.watchedHash();
+                store.save(st);
+            }
             return result(
                     "relocked " + itemId + " by " + by + " on " + e.tokens + "; commit " + paths.rel(shardPath)
                             + " so the PR shows it",
