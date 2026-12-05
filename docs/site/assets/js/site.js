@@ -286,7 +286,7 @@
     function run() {
       timers.forEach(window.clearTimeout);
       timers = [];
-      rows.forEach(function (row, i) { move(i, 'blank'); });
+      rows.forEach(function (row, i) { row.answered = false; move(i, 'blank'); });
       rows.forEach(function (row, i) {
         at(700 + i * 70, function () { move(i, 'none'); });
       });
@@ -310,6 +310,7 @@
       var n = 0;
       rows.forEach(function (row, i) {
         if (row.state !== 'waiting') return;
+        row.answered = true; // the visitor's OK: kept even if a print cuts its stamps short
         timers.push(window.setTimeout(function () { move(i, 'pinned'); }, reduced ? 0 : n * 150));
         n++;
       });
@@ -408,7 +409,11 @@
       stage: function (on) { art.setMarkScale(on ? 1.15 : 1); }
     };
     // paper shows where the run stops, as the page without script does: every scenario with gtaw's final verdict
+    // and the screen gets back the run as it was: the answer stays the visitor's to give
+    var before = null;
     function settle() {
+      if (before) return;
+      before = rows.map(function (row) { return row.state; });
       timers.forEach(window.clearTimeout);
       timers = [];
       rows.forEach(function (row, i) {
@@ -416,9 +421,20 @@
         if (row.state !== end) move(i, end);
       });
     }
+    function unsettle() {
+      if (!before) return;
+      var kept = before;
+      before = null;
+      rows.forEach(function (row, i) {
+        var was = kept[i] === 'waiting' && row.answered ? 'pinned' : kept[i]; // an OK already given stays given
+        if (row.state !== was) move(i, was);
+      });
+      hurry(); // a scenario stopped on its way goes on to where it stops
+    }
     window.addEventListener('beforeprint', settle);
+    window.addEventListener('afterprint', unsettle);
     var printing = window.matchMedia && window.matchMedia('print');
-    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { if (event.matches) settle(); });
+    if (printing && printing.addEventListener) printing.addEventListener('change', function (event) { (event.matches ? settle : unsettle)(); });
     run();
   }
 
@@ -1040,10 +1056,15 @@
     said.setAttribute('role', 'status');
     document.body.appendChild(said);
     function copy(text, button, pre) {
+      function tell(label, ms) { // a copy again says so again: its label stays its full time, and is read out again
+        window.clearTimeout(button.timer);
+        button.textContent = label;
+        said.textContent = '';
+        window.setTimeout(function () { said.textContent = label; }, 50);
+        button.timer = window.setTimeout(function () { button.textContent = t('copy'); }, ms);
+      }
       function done() {
-        said.textContent = t('copied');
-        button.textContent = t('copied');
-        window.setTimeout(function () { button.textContent = t('copy'); }, 1400);
+        tell(t('copied'), 1400);
       }
       function fallback() {
         var area = el('textarea');
@@ -1062,13 +1083,12 @@
         document.body.removeChild(area);
         button.focus({ preventScroll: true });
         if (copied) return done();
-        var range = document.createRange();
-        range.selectNodeContents(pre.firstChild);
+        var range = document.createRange(); // the whole command, whatever its markup, without the button
+        range.setStart(pre, 0);
+        range.setEndBefore(button);
         window.getSelection().removeAllRanges();
         window.getSelection().addRange(range);
-        button.textContent = t('copyFailed');
-        said.textContent = t('copyFailed');
-        window.setTimeout(function () { button.textContent = t('copy'); }, 2600);
+        tell(t('copyFailed'), 2600);
       }
       if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
       else fallback();
@@ -1187,9 +1207,30 @@
       if (board) board.stage(on);
       if (board && on && scene.id === 'title' && board.done()) board.run();
       if (!on) padded.splice(0).forEach(function (each) { each.style.paddingBottom = ''; });
+      address(scene);
       window.dispatchEvent(new Event('resize'));
       window.setTimeout(function () { scene.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 160);
     }
+    /**
+     * The address follows stage mode and, in it, the scene on screen: a reload comes back to both, where the browser
+     * would put the stage's scroll position back into the longer page. The page's own address is left alone.
+     */
+    function address(scene) {
+      addressed = scene;
+      if (!window.history.replaceState) return;
+      var search = window.location.search.replace(/^\?/, '').split('&').filter(function (part) {
+        return part && !/^stage(=|$)/.test(part);
+      });
+      if (staged()) search.unshift('stage'); // and only that: an entry Back brings up says what is on screen
+      var url = window.location.pathname + (search.length ? '?' + search.join('&') : '') + (staged() ? '#' + scene.id : window.location.hash);
+      if (url !== window.location.pathname + window.location.search + window.location.hash) window.history.replaceState(window.history.state, '', url);
+    }
+    var addressed = null; // the scene the address names
+    window.addEventListener('scroll', function () {
+      if (staged() && !resizing && addressed !== currentScene()) address(currentScene());
+    }, { passive: true });
+    // Back and Forward bring up an entry written in the other mode, or for the scene already shown: it is put right
+    window.addEventListener('popstate', function () { address(currentScene()); });
     function go(step) {
       var index = scenes.indexOf(currentScene()) + step;
       if (index < 0 || index >= scenes.length) return;
@@ -1222,6 +1263,7 @@
      * One step of a presentation: reply OK where the page waits for a person; otherwise the rest of a scene that is
      * taller than the screen; otherwise the next scene.
      */
+    var lifts = 0; // steps that brought the title's desk up from under the foot (at most two, then OK goes ahead)
     var presses = 0; // steps taken: a delayed scroll stands down once the presenter has moved on
     var moved = 0; // when the page last scrolled
     window.addEventListener('scroll', function () { moved = Date.now(); }, { passive: true });
@@ -1231,11 +1273,36 @@
       presses++;
       var scene = currentScene();
       var id = scene.id;
+      // the first press in a scene drops the room an earlier pass gave its last stop: here, before the loop's first
+      // presses go to its replies, so a scene played again and again does not grow
+      if (Math.abs(scene.getBoundingClientRect().top - HEAD) < 4) scene.style.paddingBottom = '';
       if ((id === 'title' || id === 'ledger') && board && board.running()) return board.hurry();
       var item = scene.querySelector('.desk .desk-item'); // OK and its note: what the beat is about
       // a stacked title puts the question under its figure: the steps go down to it before the answer is given
-      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight;
+      // (unless, on a portrait screen, a lift of up to half of it brings it up: then the figure stays in view for what
+      // OK sets off in it)
+      var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight
+        && (window.innerHeight <= window.innerWidth
+          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 16 > window.innerHeight / 2);
+      if (id === 'title' && board && board.waiting() && !unasked && lifts < 2) {
+        // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
+        var desk = item.closest('.desk').getBoundingClientRect();
+        var low = window.innerHeight - FADE;
+        var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading is never cut: it stays whole,
+        var lift = desk.bottom - low + 16; // or the lift takes it up out of view
+        if (head.bottom > HEAD && lift > head.top - HEAD - 8) lift = Math.max(lift, head.bottom - HEAD + 4);
+        var art = scene.querySelector('.art'); // nor its figure's top, where OK can still come up with less
+        var artTop = art ? art.getBoundingClientRect().top : 0;
+        if (artTop > HEAD && artTop < HEAD + lift && artTop - HEAD - 8 >= item.getBoundingClientRect().bottom - low) lift = artTop - HEAD - 8;
+        lift = Math.min(lift, desk.top - HEAD - 8);
+        if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
+          lifts++;
+          window.scrollBy({ top: lift, behavior: smooth });
+          return true;
+        }
+      }
       if ((id === 'title' || id === 'ledger') && board && board.waiting() && !unasked) {
+        lifts = 0;
         // within a screen it comes up; further down (a stacked ledger) the rows on screen take their stamps where they are
         if (id === 'ledger' && item.getBoundingClientRect().top < 2 * window.innerHeight - HEAD) show(item);
         return board.ok();
@@ -1260,7 +1327,6 @@
           return replay.reply();
         }
       }
-      if (Math.abs(scene.getBoundingClientRect().top - HEAD) < 4) scene.style.paddingBottom = ''; // first press in it
       var height = edge(scene); // the screen's bottom, or the top of its foot fade
       var box = scene.getBoundingClientRect();
       var end = box.bottom - parseFloat(window.getComputedStyle(scene).paddingBottom); // the end of its content
@@ -1390,6 +1456,10 @@
           }
         });
       });
+      // the title's figure goes up to its foot, however much of it is left: its caption (the rest of the figure as a
+      // block) then starts the screen
+      var past = figure(scene, HEAD + step);
+      if (past) { bottom = box0 = Math.min(past, window.innerHeight - HEAD - step); heading = true; } // its foot is on screen: a few px at most
       // never more than a screen in one step: the shadow goes when there is room, the block itself must
       var most = window.innerHeight - HEAD - step;
       if (bottom > most) bottom = box0 <= most ? Math.max(box0, most) : 0;
@@ -1426,6 +1496,8 @@
           }
         });
       });
+      var past = figure(scene, line); // the title's figure goes up whole
+      if (past) return step + past + sliver(scene, line + past);
       // a block that the step would cut mid-way starts the screen instead: the step is shorter, nothing is skipped
       if (keep) { // the step must bring its target up: only a small nudge, whichever way is smaller
         var most = keep === true ? 40 : keep; // show() brings a target up: it may go on while the target's top stays
@@ -1452,6 +1524,16 @@
         if (past + tail - step <= room && !sliver(scene, HEAD + past + tail)) return past + tail;
       }
       return step + extra;
+    }
+    /**
+     * The title's figure, on screen down to its foot, is never left as a strip of colour under the header: how far past
+     * a line its foot is (what going there skips was just shown, its caption then starts the screen), or 0.
+     */
+    function figure(scene, line) {
+      var art = scene.querySelector('.art-stage');
+      if (!art) return 0;
+      var pic = art.getBoundingClientRect();
+      return pic.top < line && pic.bottom > line && pic.bottom <= window.innerHeight + 4 ? Math.ceil(pic.bottom - line) : 0;
     }
     /** The tail of a block that a line leaves just under the header (up to 40 px, its shadow too), or 0. */
     function sliver(scene, line) {
@@ -1538,6 +1620,12 @@
         target.blur();
         typing = false;
       }
+      // a clicker's page keys never edit a line of text (the reply, a ticket's value): they step the deck, and what
+      // was typed stays to be fixed
+      if (typing && staged() && target.tagName === 'INPUT' && (event.key === 'PageDown' || event.key === 'PageUp')) {
+        target.blur();
+        typing = false;
+      }
       if (typing) return;
       var onControl = target && (target.tagName === 'BUTTON' || target.tagName === 'A');
       switch (event.key) {
@@ -1569,6 +1657,12 @@
     return { stage: stage };
   }
 
+  /** The address asks for stage mode: ?stage, ?stage=1, among other parameters too; not ?stage=0, nor ?stage-x. */
+  function stageQuery() {
+    return window.location.search.replace(/^\?/, '').split('&').some(function (part) {
+      return /^stage(=(?!0$|false$).*)?$/.test(part);
+    });
+  }
   /** Stage mode is for a projector or a laptop: not for a phone, held either way. */
   function fits() {
     return window.innerWidth > 700 && window.innerHeight >= 480;
@@ -1577,7 +1671,7 @@
   var page = setUpPage();
   setUpBoard();
   setUpReplay();
-  if (/[?&]stage\b/.test(window.location.search) && fits()) { // opened from the other language in stage mode, at its scene
+  if (stageQuery() && fits()) { // opened from the other language in stage mode, at its scene
     var at = window.location.hash ? document.getElementById(window.location.hash.slice(1)) : null;
     page.stage(at && at.hasAttribute('data-scene') ? at : null);
   }

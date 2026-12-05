@@ -44,7 +44,7 @@
     <div class="hero-copy">
       <p class="eyebrow">gta — generic testing agent — 面向用 Spring 构建的 Java 服务</p>
       <h1 data-kinetic><span class="nb">AI 写测试。</span><em>但不给自己打分。</em></h1>
-      <p class="lede">模型为你的服务编写回归测试和集成测试。<b>gtaw</b> 是一个确定性的裁判，内部没有模型：它对照经人批准的期望值运行<span class="nb">这些测试，</span>并把期望值锁定。在这里，没有什么能自己说自己是绿的。</p>
+      <p class="lede">模型为你的服务编写回归测试和集成测试。<b>gtaw</b> 是一个确定性的裁判，内部没有模型：它对照经人批准的期望值运行这些测试，并把期望值锁定。在这里，没有什么能自己说自己是绿的。</p>
       <div class="desk needs-js">
         <div class="desk-item">
           <button class="key key-ok" data-key="ok" type="button" disabled>OK <kbd>⏎</kbd></button>
@@ -263,21 +263,21 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
         <caption class="sr">流程类型，以及示例服务中的一个流程和 gtaw 锁定的值</caption>
         <thead><tr><th>流程类型</th><th>流程</th><th>示例服务</th><th>锁定值</th></tr></thead>
         <tbody>
-          <tr><td>REST 接口</td><td>borrow.book</td><td>lending</td><td>503 · PENDING_LOCATE</td></tr>
-          <tr><td>WebFlux 接口</td><td>product.reserve</td><td>catalog</td><td>409</td></tr>
-          <tr><td>GraphQL 查询</td><td>product-graphql.products-up-to</td><td>catalog</td><td>Kettle · Toaster</td></tr>
-          <tr><td>gRPC 服务</td><td>stock.get</td><td>catalog</td><td>false</td></tr>
-          <tr><td>消息监听</td><td>loyalty.on-order-created</td><td>order</td><td>c-8 · 2</td></tr>
-          <tr><td>Cloud Stream 函数</td><td>recall.recall</td><td>lending</td><td>1000 · b-1</td></tr>
-          <tr><td>Spring Integration 流</td><td>fee-accrual.flow</td><td>lending</td><td>b-1 · 3.47</td></tr>
-          <tr><td>定时任务</td><td>shipping.ship-paid-orders</td><td>order</td><td>CREATED</td></tr>
-          <tr><td>Spring Batch 作业</td><td>archive-job.archive-orders</td><td>order</td><td>false</td></tr>
-          <tr><td>数据库迁移</td><td>db.customer-tier</td><td>order</td><td>GOLD</td></tr>
-          <tr><td>WebSocket、STOMP</td><td>quote.request</td><td>order</td><td>45.00</td></tr>
-          <tr><td>服务器推送事件（SSE）</td><td>quote-stream.ladder</td><td>order</td><td>4 · 20</td></tr>
-          <tr><td>工作流</td><td>restock.restock</td><td>catalog</td><td>po-1</td></tr>
-          <tr><td>Beam 管道</td><td>low-stock.transform</td><td>catalog</td><td>Kettle · Mixer</td></tr>
-          <tr><td>REST（Gradle 构建）</td><td>invoice.quote</td><td>invoice</td><td>200 · 90.00</td></tr>
+          <tr><td>REST 接口</td><td><span class="seg">borrow.</span><wbr><span class="seg">book</span></td><td>lending</td><td>503 · PENDING_LOCATE</td></tr>
+          <tr><td>WebFlux 接口</td><td><span class="seg">product.</span><wbr><span class="seg">reserve</span></td><td>catalog</td><td>409</td></tr>
+          <tr><td>GraphQL 查询</td><td><span class="seg">product-graphql.</span><wbr><span class="seg">products-up-to</span></td><td>catalog</td><td>Kettle · Toaster</td></tr>
+          <tr><td>gRPC 服务</td><td><span class="seg">stock.</span><wbr><span class="seg">get</span></td><td>catalog</td><td>false</td></tr>
+          <tr><td>消息监听</td><td><span class="seg">loyalty.</span><wbr><span class="seg">on-order-created</span></td><td>order</td><td>c-8 · 2</td></tr>
+          <tr><td>Cloud Stream 函数</td><td><span class="seg">recall.</span><wbr><span class="seg">recall</span></td><td>lending</td><td>1000 · b-1</td></tr>
+          <tr><td>Spring Integration 流</td><td><span class="seg">fee-accrual.</span><wbr><span class="seg">flow</span></td><td>lending</td><td>b-1 · 3.47</td></tr>
+          <tr><td>定时任务</td><td><span class="seg">shipping.</span><wbr><span class="seg">ship-paid-orders</span></td><td>order</td><td>CREATED</td></tr>
+          <tr><td>Spring Batch 作业</td><td><span class="seg">archive-job.</span><wbr><span class="seg">archive-orders</span></td><td>order</td><td>false</td></tr>
+          <tr><td>数据库迁移</td><td><span class="seg">db.</span><wbr><span class="seg">customer-tier</span></td><td>order</td><td>GOLD</td></tr>
+          <tr><td>WebSocket、STOMP</td><td><span class="seg">quote.</span><wbr><span class="seg">request</span></td><td>order</td><td>45.00</td></tr>
+          <tr><td>服务器推送事件（SSE）</td><td><span class="seg">quote-stream.</span><wbr><span class="seg">ladder</span></td><td>order</td><td>4 · 20</td></tr>
+          <tr><td>工作流</td><td><span class="seg">restock.</span><wbr><span class="seg">restock</span></td><td>catalog</td><td>po-1</td></tr>
+          <tr><td>Beam 管道</td><td><span class="seg">low-stock.</span><wbr><span class="seg">transform</span></td><td>catalog</td><td>Kettle · Mixer</td></tr>
+          <tr><td>REST（Gradle 构建）</td><td><span class="seg">invoice.</span><wbr><span class="seg">quote</span></td><td>invoice</td><td>200 · 90.00</td></tr>
         </tbody>
       </table>
     </div>
@@ -329,7 +329,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
   <div class="wrap">
     <p class="eyebrow">06 — 开始</p>
     <h2 data-kinetic>一个脚本，<em>然后</em><span class="nb"><code>/gta</code>。</span></h2>
-    <p class="lede">脚本会构建一次 gta，把它安装到你的服务里（wrapper 固定指向这个 jar），并运行 <code>./gtaw doctor</code>。之后用 VS&nbsp;Code、IntelliJ 或 OpenCode 打开你的服务。</p>
+    <p class="lede">脚本会构建一次 gta，把它安装到你的服务里（wrapper 固定指向这个 jar）并运行 <code>./gtaw doctor</code>。之后用 VS&nbsp;Code、IntelliJ 或 OpenCode 打开你的服务。</p>
     <ol class="steps reveal">
       <li><span class="step-n">1</span><div><p class="step-label">在本仓库的检出目录中</p><pre class="code cmd" data-copy>scripts/install-local.sh <span class="nb">path/to/your-service</span></pre></div></li>
       <li><span class="step-n">2</span><div><p class="step-label">在你的服务里，打开 GitHub Copilot 或 OpenCode</p><pre class="code cmd" data-copy>/gta</pre></div></li>
@@ -353,7 +353,7 @@ Reservation inventoryDown(String security, long quantity, Throwable cause) {
   </div>
 </footer>
 
-<div class="stage-hud needs-js" id="stage-hud" hidden>演示 · <kbd>→</kbd> 下一步 · <kbd>←</kbd> 返回 · <kbd>F</kbd> 全屏 · <kbd>P</kbd> 退出 · <kbd>?</kbd> 按键</div>
+<div class="stage-hud needs-js" id="stage-hud" hidden>演示 · <kbd>→</kbd> 下一步 · <kbd>←</kbd> 返回 · <span class="hud-more"><kbd>F</kbd> 全屏 · <kbd>P</kbd> 退出 · </span><kbd>?</kbd> 按键</div>
 <div class="help needs-js" id="help" hidden role="dialog" aria-modal="true" aria-labelledby="help-title">
   <div class="help-card" tabindex="-1">
     <p class="help-title" id="help-title">按键</p>
