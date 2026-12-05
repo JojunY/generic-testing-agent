@@ -834,7 +834,8 @@ body.stage .help-card { width: min(600px, 100%); }
   .roles-scene { break-inside: avoid; } /* the heading goes with its three hands */
   body:not(.stage) #safety { break-before: page; } /* the limits open a page of their own, never a heading at a page foot */
   body.stage .ledger:not(.ledger-mini) .c-kind, body.stage .ledger:not(.ledger-mini) thead th:nth-child(2) { display: table-cell; } /* paper is not a narrow stage */
-  #loop > .wrap > .lede { break-after: avoid; } #run-meta { break-before: avoid; }
+  #loop > .wrap > .lede { break-inside: avoid; break-after: avoid; } #run-meta { break-before: avoid; }
+  .also, #start .steps { break-inside: avoid; } /* the chips go with the note that closes them; the three steps stay one sequence */
   .foot { padding: 12px 0 0; }
 }
 @page { size: A4; margin: 14mm 14mm 16mm; }
