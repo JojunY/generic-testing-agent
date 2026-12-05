@@ -1286,7 +1286,7 @@
       // OK sets off in it)
       var unasked = id === 'title' && item && item.getBoundingClientRect().bottom > window.innerHeight
         && (window.innerHeight <= window.innerWidth
-          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 16 > window.innerHeight / 2);
+          || item.getBoundingClientRect().bottom - (window.innerHeight - FADE) + 32 > window.innerHeight / 2); // as the lift
       if (id === 'title' && board && board.waiting() && !unasked && lifts < 2) {
         // on screen but low, under the foot's fade and the stage's hints: the desk comes up whole before the answer
         var desk = item.closest('.desk').getBoundingClientRect();
