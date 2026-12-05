@@ -805,6 +805,7 @@ body.stage .help-card { width: min(600px, 100%); }
   .reveal, .kw > span { opacity: 1; transform: none; }
   .stamp { opacity: 1 !important; animation: none !important; } /* a stamp set at beforeprint prints as it lands, not at its first frame */
   /* paper from the stage is the page: no screen-tall scenes, and the notes the presenter's screen leaves out */
+  body.stage { --scale: 1 !important; } /* type at the page's size on paper, not the room's */
   body.stage section { min-height: 0; display: block; }
   body.stage section.goes-on::after { display: none; }
   body.stage #loop > .wrap > .lede, body.stage #run-meta, body.stage #ledger .caption, body.stage #ledger > .wrap > .eyebrow { display: block; }
@@ -818,7 +819,21 @@ body.stage .help-card { width: min(600px, 100%); }
   .timetable-wrap, .ledger-wrap { overflow: visible; }
   .timetable td, .ledger td { white-space: normal; }
   section { padding: 24px 0; break-inside: auto; }
+  /* the three hands side by side under their heading, as on a wide screen: one page, not three half-empty ones */
+  body .roles { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 24px; }
+  body .role, body .role:first-child, body .role:last-child { padding: 18px 16px 20px; }
+  .role-shape { height: 60px; }
+  .shape-blob, .shape-square { width: 44px; height: 44px; }
+  .shape-ring { width: 50px; height: 50px; }
+  .shape-blob::after, .shape-square::after { transform: translate(4px, 4px); }
+  .sheet { -webkit-box-decoration-break: clone; box-decoration-break: clone; } /* a card split across pages keeps its frame */
+  p, li { orphans: 3; widows: 3; }
+  .ns-word::after { transition: none !important; }
+  .roles-scene { break-inside: avoid; } /* the heading goes with its three hands */
+  #loop > .wrap > .lede { break-after: avoid; } #run-meta { break-before: avoid; }
+  .foot { padding: 12px 0 0; }
 }
+@page { size: A4; margin: 14mm 14mm 16mm; }
 
 /* a portrait screen: the roles keep their own height and the scene centres them, as the closing slide does */
 @media (orientation: portrait) and (min-height: 1200px) {
