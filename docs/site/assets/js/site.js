@@ -1019,11 +1019,15 @@
     var padded = []; // scenes given room below for their last stop
     var HEAD = 56; // the header's height
     var resizing = false;
+    var printing = null; // while paper is laid out: where the screen was, to come back to
+    var paper = window.matchMedia && window.matchMedia('print');
+    var screenY = window.scrollY; // the last scroll position the screen itself had
+    function onPaper() { return !!printing || !!(paper && paper.matches); }
     var holding = 0; // until then, the re-anchoring after a resize does not overwrite where the presenter was
     /** The header names the scene in view, and turns dark over the dark scenes. */
     function follow() {
       ticking = false;
-      if (!resizing && Date.now() > holding) {
+      if (!resizing && !onPaper() && Date.now() > holding) {
         shown = currentScene();
         into = Math.max(0, HEAD - shown.getBoundingClientRect().top);
       }
@@ -1039,6 +1043,7 @@
       top.classList.toggle('on-night', dark);
     }
     window.addEventListener('scroll', function () {
+      if (!onPaper()) screenY = window.scrollY;
       if (ticking) return;
       ticking = true;
       window.requestAnimationFrame(follow);
@@ -1153,7 +1158,7 @@
       anchor = { scene: scene, part: (HEAD - box.top) / box.height, w: window.innerWidth, h: window.innerHeight };
     }
     window.addEventListener('scroll', function () {
-      if (staged() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
+      if (staged() || onPaper() || resized() || Date.now() - restored < 150) return; // a reflow's scroll is not the reader's
       mark();
     }, { passive: true });
     var resizedAt = 0; // when the current run of resize events began
@@ -1230,8 +1235,27 @@
     }
     var addressed = null; // the scene the address names
     window.addEventListener('scroll', function () {
-      if (staged() && !resizing && addressed !== currentScene()) address(currentScene());
+      if (staged() && !resizing && !onPaper() && addressed !== currentScene()) address(currentScene());
     }, { passive: true });
+    // paper is shorter than the screen (its scenes are not screen-tall), so the browser moves the scroll while it prints:
+    // that is not the reader's, and afterwards the screen comes back to exactly where it was, with the same address
+    function toPaper() {
+      if (!printing) printing = { y: screenY };
+    }
+    function toScreen() {
+      if (!printing) return;
+      var y = printing.y;
+      window.scrollTo({ top: y, behavior: 'instant' });
+      restored = Date.now();
+      window.requestAnimationFrame(function () {
+        window.scrollTo({ top: y, behavior: 'instant' });
+        printing = null;
+        if (staged()) address(currentScene());
+      });
+    }
+    window.addEventListener('beforeprint', toPaper);
+    window.addEventListener('afterprint', toScreen);
+    if (paper && paper.addEventListener) paper.addEventListener('change', function (event) { (event.matches ? toPaper : toScreen)(); });
     // Back and Forward bring up an entry written in the other mode, or for the scene already shown: it is put right
     window.addEventListener('popstate', function () { address(currentScene()); });
     function go(step) {

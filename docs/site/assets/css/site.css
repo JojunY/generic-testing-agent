@@ -832,7 +832,8 @@ body.stage .help-card { width: min(600px, 100%); }
   p, li { orphans: 3; widows: 3; }
   .ns-word::after { transition: none !important; }
   .roles-scene { break-inside: avoid; } /* the heading goes with its three hands */
-  #safety { break-before: page; } /* the limits open a page of their own, never a heading at a page foot */
+  body:not(.stage) #safety { break-before: page; } /* the limits open a page of their own, never a heading at a page foot */
+  body.stage .ledger:not(.ledger-mini) .c-kind, body.stage .ledger:not(.ledger-mini) thead th:nth-child(2) { display: table-cell; } /* paper is not a narrow stage */
   #loop > .wrap > .lede { break-after: avoid; } #run-meta { break-before: avoid; }
   .foot { padding: 12px 0 0; }
 }
