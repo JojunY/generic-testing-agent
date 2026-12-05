@@ -960,12 +960,15 @@
         var outer = el('span', 'kw');
         var inner = el('span', '', part);
         var tail = perCharacter && part.match(PUNCT);
-        if (tail) {
-          inner.textContent = tail[1];
-          inner.appendChild(el('span', 'pn', tail[2]));
-        }
-        inner.style.setProperty('--i', count++);
+        inner.style.setProperty('--i', count);
         outer.appendChild(inner);
+        if (tail) { // the mark rises with its character, in a box of its own: a key word's underline stops before it
+          inner.textContent = tail[1];
+          var mark = el('span', 'pn', tail[2]);
+          mark.style.setProperty('--i', count);
+          outer.appendChild(mark);
+        }
+        count++;
         fragment.appendChild(outer);
       });
       return fragment;
@@ -1289,11 +1292,14 @@
         var desk = item.closest('.desk').getBoundingClientRect();
         var low = window.innerHeight - FADE;
         var head = scene.querySelector('h1').getBoundingClientRect(); // the title's heading is never cut: it stays whole,
-        var lift = desk.bottom - low + 16; // or the lift takes it up out of view
+        // (a portrait screen brings OK up, not the whole desk: the smaller lift keeps the figure in view)
+        var portrait = window.innerHeight > window.innerWidth; // OK alone comes up with room enough to be a step
+        var lift = portrait ? item.getBoundingClientRect().bottom - low + 32 : desk.bottom - low + 16; // or the lift takes it up out of view
         if (head.bottom > HEAD && lift > head.top - HEAD - 8) lift = Math.max(lift, head.bottom - HEAD + 4);
         var art = scene.querySelector('.art'); // nor its figure's top, where OK can still come up with less
         var artTop = art ? art.getBoundingClientRect().top : 0;
         if (artTop > HEAD && artTop < HEAD + lift && artTop - HEAD - 8 >= item.getBoundingClientRect().bottom - low) lift = artTop - HEAD - 8;
+        lift += sliver(scene, HEAD + lift); // and leaves no tail of a line (the eyebrow) under the header
         lift = Math.min(lift, desk.top - HEAD - 8);
         if (item.getBoundingClientRect().bottom > low && lift >= 24) { // OK itself is low: the next press would be blind
           lifts++;

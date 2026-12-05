@@ -143,8 +143,11 @@ h3 { font-size: calc(27px * var(--scale)); line-height: 1.15; letter-spacing: -0
 :lang(zh-CN) h1 em, :lang(zh-CN) h2 em { text-decoration: underline 0.07em var(--yellow); text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
 :lang(zh-CN) .start-scene h2 em { text-decoration-color: var(--ink); }
 :lang(zh-CN) h1 em .kw, :lang(zh-CN) h2 em .kw { padding-bottom: 0.36em; margin-bottom: -0.36em; }
-:lang(zh-CN) h1 em .kw > span, :lang(zh-CN) h2 em .kw > span { text-decoration: underline 0.07em var(--yellow); text-underline-offset: 0.2em; text-decoration-skip-ink: none; }
-:lang(zh-CN) .start-scene h2 em .kw > span { text-decoration-color: var(--ink); }
+/* a key word's characters each rise in their own box: the underline is a bar under each that runs on into the next
+   one's box, so the word's line has no seam (an underline would stop at each character's edge) */
+:lang(zh-CN) h1 em .kw > span:not(.pn), :lang(zh-CN) h2 em .kw > span:not(.pn) { --bar: var(--yellow); padding: 0 0.07em 0.15em 0; margin: 0 -0.07em -0.15em 0;
+  background: linear-gradient(var(--bar), var(--bar)) 0 calc(100% - 0.037em) / 100% 0.07em no-repeat; }
+:lang(zh-CN) .start-scene h2 em .kw > span { --bar: var(--ink); }
 :lang(zh-CN) .stamp-claimed { -webkit-text-stroke: 0; -webkit-text-fill-color: currentColor; opacity: 0.8; }
 :lang(zh-CN) .st { font-size: calc(16px * var(--scale)); }
 :lang(zh-CN) .art figcaption { font-style: normal; font-family: var(--sans); font-size: calc(17px * var(--scale)); line-height: 1.7; }
@@ -976,19 +979,27 @@ body.stage:lang(zh-CN) .slot { word-break: keep-all; }
 @media (max-width: 360px) { :is(p, li, figcaption) code { white-space: normal; } }
 /* a flow id breaks only after a dot: each part between the dots stays whole */
 .timetable .seg { white-space: nowrap; }
-/* a narrow stage, or a page as narrow, stacks each flow on two lines, its kind and under it the id, the service and the locked value: no
+/* a narrow stage or page (a page up to 1040 px) stacks each flow on two lines, its kind and under it the id, the service and the locked value: no
    column is squeezed into breaking its words */
-@media (min-width: 701px) and (max-width: 1040px) {
+@media (min-width: 701px) and (max-width: 880px), (min-width: 881px) and (max-width: 1040px) and (min-height: 821px) {
   :is(body.stage, body) .timetable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  :is(body.stage, body) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: 7px 0 8px; border-top: 1px solid var(--rule); }
+  :is(body.stage, body) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: clamp(2px, 0.9vh, 7px) 0 clamp(2px, 1vh, 8px); border-top: 1px solid var(--rule); } /* tighter on a short screen */
   :is(body.stage, body) .timetable td { padding: 0; border: 0; white-space: nowrap; }
-  :is(body.stage, body) .timetable td:first-child { grid-column: 1 / -1; font-size: 21px; padding-left: calc(4px + var(--num)); }
+  :is(body.stage, body) .timetable td:first-child { grid-column: 1 / -1; font-size: clamp(18px, 2.6vh, 21px); padding-left: calc(4px + var(--num)); }
   :is(body.stage, body) .timetable td:nth-child(2) { padding-left: calc(4px + var(--num)); white-space: normal; font-size: 14px; }
   :is(body.stage, body) .timetable td:nth-child(3) { font-size: 12px; }
   :is(body.stage, body) .timetable td:nth-child(4) { font-size: 14px; text-align: right; }
 }
+@media (min-width: 881px) and (max-width: 1040px) { /* the page's larger type needs it further: a stage keeps one line per flow there */
+  body:not(.stage) .timetable thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  body:not(.stage) .timetable tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 24px; align-items: baseline; padding: clamp(2px, 0.9vh, 7px) 0 clamp(2px, 1vh, 8px); border-top: 1px solid var(--rule); } /* tighter on a short screen */
+  body:not(.stage) .timetable td { padding: 0; border: 0; white-space: nowrap; }
+  body:not(.stage) .timetable td:first-child { grid-column: 1 / -1; font-size: clamp(18px, 2.6vh, 21px); padding-left: calc(4px + var(--num)); }
+  body:not(.stage) .timetable td:nth-child(2) { padding-left: calc(4px + var(--num)); white-space: normal; font-size: 14px; }
+  body:not(.stage) .timetable td:nth-child(3) { font-size: 12px; }
+  body:not(.stage) .timetable td:nth-child(4) { font-size: 14px; text-align: right; }
+}
 /* a Chinese key word's underline runs on across its characters' boxes: no hairline seam between two of them */
-:lang(zh-CN) h1 em .kw > span + span, :lang(zh-CN) h2 em .kw > span + span { margin-left: -1px; padding-left: 1px; }
 /* the empty slot shows the ticket it waits for, as a faint blank: its head and three values */
 body.stage .slot { flex-direction: column; }
 body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; margin-bottom: 22px; border: 1px solid rgba(22, 19, 15, 0.1); border-radius: 10px;
@@ -998,3 +1009,8 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
     linear-gradient(rgba(37, 52, 214, 0.12), rgba(37, 52, 214, 0.12)) 18px 80px / 44% 6px no-repeat, rgba(255, 255, 255, 0.35); }
 /* the page (not the stage), from a phone's width up to a laptop's, wraps the problem's method as a phone does */
 @media (min-width: 701px) and (max-width: 1040px) { body:not(.stage) #problem pre.code { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; } }
+/* a stacked landscape stage shows the title's figure without its caption: on its own at the top of the next screen,
+   away from the figure it speaks of, the line would read as a stray (the presenter says it) */
+@media (max-width: 1040px) and (orientation: landscape) { body.stage .art figcaption { display: none; } }
+/* the figure's Chinese labels: the Latin capitals' tracking would space out the characters */
+:lang(zh-CN) .art-label { letter-spacing: 0.04em; }
