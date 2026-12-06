@@ -190,6 +190,25 @@ class ItemWorkflowTest {
     }
 
     @Test
+    void shouldAskAQuestionAgainWhenLeavingTheFlowResetTheItemToPending() throws Exception {
+        s.status = ItemStatus.AUTHORING;
+        s.token = "t";
+        new StateStore(paths).save(st);
+        items().submitQuestion(s.id, "t", "Is the total rounded per line or per order?", "per order");
+        st = new StateStore(paths).load();
+        st.pending = null; // ./gtaw next --target another.flow ...
+        new EngineContext(root, new TestRunnerFake()).sessions.leaveFlow(st, new java.util.LinkedHashMap<>());
+        assertEquals(ItemStatus.PENDING, st.item(s.id).status, "leaving the flow resets the item");
+
+        Map<String, Object> node = dispatch().node(); // ... then back
+
+        assertEquals("answer", node.get("node"), "the author still waits for the answer, not a new brief");
+        assertEquals("question", st.pending.type);
+        assertEquals(ItemStatus.AUTHORING, st.item(s.id).status);
+        org.junit.jupiter.api.Assertions.assertNull(st.item(s.id).token, "no brief was issued");
+    }
+
+    @Test
     void shouldTakeAnOwnAnswerVerbatimAndRefuseAnOkWithoutARecommendation() {
         s.status = ItemStatus.REPAIRING;
         s.token = "t";

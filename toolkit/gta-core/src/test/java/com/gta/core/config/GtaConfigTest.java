@@ -75,4 +75,13 @@ class GtaConfigTest {
         GtaException e = assertThrows(GtaException.class, () -> load("{ \"build\": { \"tool\": \"ant\" } }"));
         assertEquals(ErrorCode.CONFIG_INVALID, e.code());
     }
+
+    @Test
+    void shouldReadTheCucumberSettingAndRefuseAnUnknownOne() throws Exception {
+        assertEquals("auto", load("{}").build.cucumber);
+        assertEquals("off", load("{ \"build\": { \"cucumber\": \"off\" } }").build.cucumber);
+
+        GtaException e = assertThrows(GtaException.class, () -> load("{ \"build\": { \"cucumber\": \"OFF\" } }"));
+        assertEquals(ErrorCode.CONFIG_INVALID, e.code(), "a typo must not silently keep the Cucumber suite");
+    }
 }

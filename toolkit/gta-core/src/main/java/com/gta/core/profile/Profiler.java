@@ -131,8 +131,11 @@ public final class Profiler {
         p.applicationClass = applicationClass(main);
         p.entrypoints.addAll(entrypoints(main, pom.dependencies));
         dropRepeatedDomain(p.entrypoints, flowId -> Files.exists(paths.spec(flowId)));
-        p.entrypoints.addAll(migrations(paths.mainResources()));
-        p.entrypoints.addAll(processes(paths.mainResources()));
+        // file flows are told apart from the code's flows too: DbController#addIndex is db.add-index as well
+        Set<String> taken = new HashSet<>();
+        p.entrypoints.forEach(e -> taken.add(e.flowId));
+        p.entrypoints.addAll(migrations(paths.mainResources(), taken));
+        p.entrypoints.addAll(processes(paths.mainResources(), taken));
         p.cucumber = cucumber(JavaIndex.of(paths.testJava()), paths.testResources());
         return p;
     }
@@ -501,9 +504,8 @@ public final class Profiler {
      * Liquibase changelog under {@code db/changelog/}. The flow is {@code db.<name>}; the spec cites the file with
      * {@code ref=file:<path>}.
      */
-    static List<ServiceProfile.EntryPoint> migrations(Path mainResources) {
+    static List<ServiceProfile.EntryPoint> migrations(Path mainResources, Set<String> seen) {
         List<ServiceProfile.EntryPoint> out = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
         for (String dir : List.of("db/migration", "db/changelog")) {
             Path folder = mainResources.resolve(dir);
             if (!Files.isDirectory(folder)) {
@@ -550,12 +552,11 @@ public final class Profiler {
      * Camunda/BPMN process definitions as flows (workflow): each {@code *.bpmn} under the main resources is
      * {@code process.<name>}, cited with {@code ref=file:}; its delegates are tested through the process.
      */
-    static List<ServiceProfile.EntryPoint> processes(Path mainResources) {
+    static List<ServiceProfile.EntryPoint> processes(Path mainResources, Set<String> seen) {
         List<ServiceProfile.EntryPoint> out = new ArrayList<>();
         if (!Files.isDirectory(mainResources)) {
             return out;
         }
-        Set<String> seen = new HashSet<>();
         try (Stream<Path> files = Files.walk(mainResources, 6)) {
             for (Path f :
                     files.filter(x -> x.toString().endsWith(".bpmn")).sorted().toList()) {
@@ -634,10 +635,9 @@ public final class Profiler {
      */
     static String holderDomain(ClassOrInterfaceDeclaration c, String suffix, String flowId) {
         String name = c.getNameAsString();
-        if (name.endsWith(suffix) && name.length() > suffix.length()) {
-            return Ids.kebab(name.substring(0, name.length() - suffix.length()));
-        }
-        return flowId.substring(0, flowId.indexOf('.'));
+        String domain = name.endsWith(suffix) ? Ids.kebab(name.substring(0, name.length() - suffix.length())) : "";
+        // an empty or reserved domain falls back to the one base() gave the flow
+        return domain.isEmpty() || domain.equals("foundation") ? flowId.substring(0, flowId.indexOf('.')) : domain;
     }
 
     /** A composite Beam transform: extends {@code PTransform<InputT, OutputT>}. */

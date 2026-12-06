@@ -401,15 +401,18 @@ public final class Gate {
         try {
             List<Waiver> waivers = Json.MAPPER.readValue(json.get(), new TypeReference<List<Waiver>>() {});
             LocalDate today = LocalDate.now();
+            List<Condition> waived = new ArrayList<>();
             for (Condition c : r.failures) {
                 for (Waiver w : waivers) {
                     boolean valid =
                             w.expires != null && !LocalDate.parse(w.expires).isBefore(today);
                     if (valid && w.code.equals(c.code) && ("*".equals(w.target) || w.target.equals(c.target))) {
-                        c.waived = true;
+                        waived.add(c);
                     }
                 }
             }
+            // only a file read to the end waives anything: a bad entry further down must not leave half of it applied
+            waived.forEach(c -> c.waived = true);
         } catch (IOException | RuntimeException e) {
             r.concerns.add(new Condition(
                     ErrorCode.GATE_WAIVERS_UNREADABLE.name(), paths.rel(paths.waivers()), e.getMessage()));

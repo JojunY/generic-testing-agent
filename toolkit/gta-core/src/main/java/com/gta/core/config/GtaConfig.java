@@ -166,6 +166,12 @@ public class GtaConfig {
             throw new GtaException(
                     ErrorCode.CONFIG_INVALID, "spec.source must be gta, openspec or speckit", "Fix .gta/config.json");
         }
+        if (!"auto".equals(build.cucumber) && !"off".equals(build.cucumber)) {
+            throw new GtaException(
+                    ErrorCode.CONFIG_INVALID,
+                    "build.cucumber must be auto or off, not " + build.cucumber,
+                    "Fix .gta/config.json");
+        }
         if (!"advisory".equals(qualityGates.mutation.mode) && !"enforced".equals(qualityGates.mutation.mode)) {
             throw new GtaException(
                     ErrorCode.CONFIG_INVALID,

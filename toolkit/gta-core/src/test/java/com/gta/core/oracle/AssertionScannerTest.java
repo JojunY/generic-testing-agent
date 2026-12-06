@@ -113,6 +113,25 @@ class AssertionScannerTest {
                 AssertionScanner.missingThenLiterals(List.of("5", "500", "orders"), o.tokens()),
                 "a wait bound or a timeout is not an asserted value: " + o.tokens());
         assertEquals(o.assertionStatements(), longer.assertionStatements(), "a longer wait is a normal repair");
+        assertEquals(o.watchedHash(), longer.watchedHash(), "a longer wait does not bend the inputs");
+    }
+
+    @Test
+    void shouldCountAnExpectedExceptionTypeAsAnAssertedValue() throws Exception {
+        AssertionScanner.ScenarioOracle o = scan("""
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldRefuseAnUnknownOrder() {
+                        assertThatThrownBy(() -> service.get(1)).isInstanceOf(OrderNotFoundException.class);
+                    }
+                }
+                """);
+
+        assertEquals(
+                List.of(),
+                AssertionScanner.missingThenLiterals(List.of("OrderNotFoundException"), o.tokens()),
+                "a THEN of `OrderNotFoundException` is asserted by its class literal: " + o.tokens());
     }
 
     @Test
