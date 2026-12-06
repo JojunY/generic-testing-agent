@@ -12,6 +12,13 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Maven Central answers bursts from shared runner IPs with 429. Maven's default (3 retries, 5 s apart) gives up within
+# 30 s and caches the failure in ~/.m2, so the next Maven call of the job (the fixture's test run through gtaw) fails
+# as well. Retry longer instead: 8 retries 10, 20, ... 80 s apart. MAVEN_OPTS reaches every Maven call, mvnw, mvn and
+# the ones gtaw starts.
+env:
+  MAVEN_OPTS: -Daether.transport.http.retryHandler.count=8 -Daether.transport.http.retryHandler.interval=10000
+
 jobs:
   build:
     runs-on: ubuntu-latest
