@@ -65,17 +65,26 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: "21" }
+        with: { distribution: temurin, java-version: "21", cache: maven }
       # setup-java's shared cache is saved by whichever job finishes first, usually a build job, so it lacks the
-      # fixtures' dependencies; each e2e job keeps its own, starting from the shared one
-      - name: Maven repository with the fixture's dependencies
+      # fixtures' dependencies and Maven itself; each e2e job keeps its own on top of it
+      - name: Maven, and the repository with the fixture's dependencies
         uses: actions/cache@v6
         with:
-          path: ~/.m2/repository
-          key: maven-e2e-${{ matrix.name }}-${{ hashFiles('**/pom.xml') }}
-          restore-keys: |
-            maven-e2e-${{ matrix.name }}-
-            setup-java-Linux-x64-maven-
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper
+          key: maven-e2e-${{ matrix.name }}-${{ hashFiles('**/pom.xml', '.mvn/wrapper/maven-wrapper.properties') }}
+          restore-keys: maven-e2e-${{ matrix.name }}-
+      - name: Fetch Maven, waiting out Maven Central's rate limit
+        # mvnw downloads Maven from Central with a single request
+        run: |
+          for wait in 30 60 120 0; do
+            ./mvnw -B -v >/dev/null && exit 0
+            [ "$wait" -gt 0 ] || break
+            echo "Maven could not be downloaded; trying again in $wait s"; sleep "$wait"
+          done
+          exit 1
       - name: Build and install the toolkit (the build job runs the unit tests and checks)
         run: ./mvnw -B install -DskipTests
       - name: Fetch the fixture's dependencies, waiting out Maven Central's rate limit
