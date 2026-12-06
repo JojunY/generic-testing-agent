@@ -44,14 +44,19 @@ jobs:
       matrix:
         include:
           - name: main
+            fixture: order-service
             run: evals/e2e/run.sh "$RUNNER_TEMP/gta-e2e"
           - name: multi-module
+            fixture: order-service
             run: GTA_E2E_MODULE=order-service evals/e2e/run.sh "$RUNNER_TEMP/gta-e2e-module"
           - name: catalog
+            fixture: catalog-service
             run: evals/e2e/run-catalog.sh "$RUNNER_TEMP/gta-e2e-catalog"
           - name: lending
+            fixture: lending-service
             run: evals/e2e/run-lending.sh "$RUNNER_TEMP/gta-e2e-lending"
           - name: adversarial
+            fixture: order-service
             run: evals/e2e/run-adversarial.sh "$RUNNER_TEMP/gta-e2e-adversarial"
           - name: gradle
             gradle: true
@@ -60,9 +65,31 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
-        with: { distribution: temurin, java-version: "21", cache: maven }
+        with: { distribution: temurin, java-version: "21" }
+      # setup-java's shared cache is saved by whichever job finishes first, usually a build job, so it lacks the
+      # fixtures' dependencies; each e2e job keeps its own, starting from the shared one
+      - name: Maven repository with the fixture's dependencies
+        uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-e2e-${{ matrix.name }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            maven-e2e-${{ matrix.name }}-
+            setup-java-Linux-x64-maven-
       - name: Build and install the toolkit (the build job runs the unit tests and checks)
         run: ./mvnw -B install -DskipTests
+      - name: Fetch the fixture's dependencies, waiting out Maven Central's rate limit
+        if: matrix.fixture
+        # a copy, so no target/ folder ends up in the fixture the e2e copies; -U asks again after a cached failure
+        run: |
+          cp -r "evals/fixtures/${{ matrix.fixture }}" "$RUNNER_TEMP/fixture-warmup"
+          cd "$RUNNER_TEMP/fixture-warmup"
+          for wait in 60 120 240 0; do
+            mvn -B -U -q test -Dtest=NoSuchTest -Dsurefire.failIfNoSpecifiedTests=false && exit 0
+            [ "$wait" -gt 0 ] || break
+            echo "Maven could not fetch every dependency; trying again in $wait s"; sleep "$wait"
+          done
+          exit 1
       - name: Gradle for the Gradle e2e
         if: matrix.gradle
         uses: gradle/actions/setup-gradle@v6

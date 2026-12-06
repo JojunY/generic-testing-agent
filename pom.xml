@@ -50,6 +50,15 @@
 
   <dependencyManagement>
     <dependencies>
+      <!-- Cucumber's own libraries depend on each other through version ranges (messages, query); the BOM pins them,
+           so a build never asks Maven Central for range metadata, which fails the build when Central answers 429 -->
+      <dependency>
+        <groupId>io.cucumber</groupId>
+        <artifactId>cucumber-bom</artifactId>
+        <version>${cucumber.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
       <dependency>
         <groupId>com.gta</groupId>
         <artifactId>gta-core</artifactId>
