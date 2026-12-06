@@ -1198,10 +1198,12 @@
         if (replay) replay.aim(); // the log's type changed size: its question stays in view
       }, 180);
     });
+    var toggling = 0; // the re-align after a toggle, still to come
+    var toggled = null; // and the scene it brings back
     function stage(target) {
       presses++;
       var on = !staged();
-      var scene = target || currentScene();
+      var scene = target || toggled || currentScene(); // a second toggle before the re-align keeps the reader's scene
       shown = scene;
       into = 0;
       anchor = null; // the page's own place is taken again once it is scrolled
@@ -1217,7 +1219,10 @@
       if (!on) padded.splice(0).forEach(function (each) { each.style.paddingBottom = ''; });
       address(scene);
       window.dispatchEvent(new Event('resize'));
-      window.setTimeout(function () { scene.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 160);
+      scene.scrollIntoView({ behavior: 'instant', block: 'start' }); // at once: no frame of another scene in between
+      window.clearTimeout(toggling);
+      toggled = scene;
+      toggling = window.setTimeout(function () { toggled = null; scene.scrollIntoView({ behavior: 'instant', block: 'start' }); }, 160);
     }
     /**
      * The address follows stage mode and, in it, the scene on screen: a reload comes back to both, where the browser
@@ -1604,6 +1609,17 @@
         opener = null;
       }
     }
+
+    // a modal dialog: the page behind it stays where it is; only the card scrolls, and only while it has more to show
+    function hold(event) {
+      var card = help.firstElementChild;
+      var dy = event.deltaY || 0;
+      var inCard = card.contains(event.target);
+      var room = dy < 0 ? card.scrollTop > 0 : card.scrollTop + card.clientHeight < card.scrollHeight - 1;
+      if (!inCard || !room || event.type === 'touchmove' && card.scrollHeight <= card.clientHeight) event.preventDefault();
+    }
+    help.addEventListener('wheel', hold, { passive: false });
+    help.addEventListener('touchmove', hold, { passive: false });
 
     stageKey.addEventListener('click', function () { stage(); });
     $('help-close').addEventListener('click', function () { toggleHelp(false); });

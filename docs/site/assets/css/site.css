@@ -1061,3 +1061,4 @@ body.stage .slot::before { content: ""; width: min(78%, 300px); height: 104px; m
 }
 @media (max-width: 480px) { .chips-list li { border-radius: 16px; } }
 @media (max-width: 380px) { .noservice { gap: 10px 10px; } .ns-tag { font-size: 10.5px; letter-spacing: 0.06em; } }
+@media (max-width: 300px) { .ns-tag { font-size: 9px; letter-spacing: 0.02em; } .noservice { gap: 10px 8px; } } /* a folded phone's cover screen */
