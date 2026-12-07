@@ -59,6 +59,14 @@ class GtaConfigTest {
     }
 
     @Test
+    void shouldKeepTheTimeoutsAtLeastOneMinute() throws Exception {
+        GtaConfig c = load("{ \"budgets\": { \"nodeTimeoutMinutes\": 0, \"sessionIdleMinutes\": -5 } }");
+
+        assertEquals(1, c.budgets.nodeTimeoutMinutes, "0 would kill every test run at once");
+        assertEquals(1, c.budgets.sessionIdleMinutes, "0 would make every session stale at once");
+    }
+
+    @Test
     void shouldReadTheSpecSourceAndRefuseAnUnknownOne() throws Exception {
         assertEquals("gta", load("{}").spec.source);
         assertEquals("openspec", load("{ \"spec\": { \"source\": \"openspec\" } }").spec.source);

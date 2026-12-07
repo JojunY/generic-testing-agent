@@ -93,4 +93,24 @@ class SessionManagerTest {
         assertEquals(com.gta.core.state.ItemStatus.TRIAGING, triage.status, "no round was issued yet: nothing to redo");
         assertEquals("class Developer {}\n", java.nio.file.Files.readString(edited), "the developer's edit is kept");
     }
+
+    @Test
+    void shouldLetATakeoverRecoverAReviewRoundWhoseCommitWasRewrittenAway() throws Exception {
+        OrderServiceTestData.create(root);
+        java.nio.file.Files.writeString(root.resolve("extra.txt"), "x\n");
+        OrderServiceTestData.git(root, "add", "extra.txt");
+        OrderServiceTestData.git(root, "commit", "-q", "-m", "extra");
+        WorkState st = session(Instant.now().toString());
+        WorkState.ItemState review = new WorkState.ItemState();
+        review.id = "order.create/s01#component-01";
+        review.status = com.gta.core.state.ItemStatus.REVIEWING;
+        review.reviewBaseline = new com.gta.core.change.ChangeChecker(new EngineContext(root).paths).capture();
+        st.items.put(review.id, review);
+        OrderServiceTestData.git(root, "reset", "-q", "--hard", "HEAD~1"); // the round's commit is gone
+
+        new EngineContext(root).sessions.touchSession(st, true);
+
+        assertEquals(com.gta.core.state.ItemStatus.VERIFYING, review.status, "the test runs again on today's tree");
+        assertNull(review.reviewBaseline);
+    }
 }

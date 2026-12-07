@@ -3,6 +3,7 @@ package com.gta.core.engine;
 import com.gta.core.change.ChangeChecker;
 import com.gta.core.config.GtaConfig;
 import com.gta.core.config.GtaPaths;
+import com.gta.core.error.ErrorCode;
 import com.gta.core.error.GtaException;
 import com.gta.core.plan.PlanItem;
 import com.gta.core.state.ItemStatus;
@@ -66,8 +67,18 @@ final class SessionManager {
             ChangeChecker review = new ChangeChecker(paths);
             for (WorkState.ItemState s : st.items.values()) {
                 if ((s.status == ItemStatus.REVIEWING || s.status == ItemStatus.TRIAGING) && s.reviewBaseline != null) {
-                    ChangeChecker.Result since = review.check(s.reviewBaseline, List.of(), null, false);
-                    if (!since.changed().isEmpty() || !since.foreignCommits().isEmpty()) {
+                    boolean changed;
+                    try {
+                        ChangeChecker.Result since = review.check(s.reviewBaseline, List.of(), null, false);
+                        changed = !since.changed().isEmpty()
+                                || !since.foreignCommits().isEmpty();
+                    } catch (GtaException e) {
+                        if (e.code() != ErrorCode.ENV_GIT_FAILED) {
+                            throw e;
+                        }
+                        changed = true; // history was rewritten since the round (a reset, a rebase)
+                    }
+                    if (changed) {
                         st.move(s, ItemStatus.PENDING);
                         st.move(s, ItemStatus.VERIFYING);
                         s.baseline = review.capture();
