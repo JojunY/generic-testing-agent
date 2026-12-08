@@ -96,9 +96,14 @@ public final class OracleLock {
                         "(?<![A-Za-z0-9_])" + Pattern.quote(n) + (n.endsWith("(") ? "" : "(?![A-Za-z0-9_])")))
                 .toList();
         return statements.stream()
-                .filter(stmt -> values.stream().anyMatch(v -> AssertionScanner.holds(stmt, v))
+                .filter(stmt -> values.stream().anyMatch(v -> AssertionScanner.holds(digits(stmt), v))
                         || names.stream().anyMatch(n -> n.matcher(stmt).find()))
                 .toList();
+    }
+
+    /** A token is a number without its digit separators ({@code 1_000_000L} locks {@code 1000000}). */
+    private static String digits(String statement) {
+        return statement.replaceAll("(?<=[0-9])_+(?=[0-9])", "");
     }
 
     private static Map<String, Long> counts(List<String> statements) {

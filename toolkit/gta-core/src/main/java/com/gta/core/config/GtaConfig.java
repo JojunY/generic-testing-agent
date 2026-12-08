@@ -184,5 +184,6 @@ public class GtaConfig {
         budgets.maxAttemptsPerItem = Math.min(Math.max(budgets.maxAttemptsPerItem, 1), 3);
         budgets.maxChecksPerItem = Math.min(Math.max(budgets.maxChecksPerItem, 1), 20);
         budgets.maxItemsPerSession = Math.min(Math.max(budgets.maxItemsPerSession, 1), 10);
+        budgets.maxConsecutiveFailures = Math.max(budgets.maxConsecutiveFailures, 1); // 0 pauses every run
     }
 }

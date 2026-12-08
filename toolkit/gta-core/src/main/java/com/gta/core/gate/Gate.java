@@ -141,13 +141,14 @@ public final class Gate {
                 boolean changedInPr =
                         scenario.isEmpty() || !scenario.get().revision().equals(e.getValue().scenarioRevision);
                 TestOutcome tc = byScenario.get(scenarioId);
-                if (!changedInPr && (tc == null || !tc.passed())) {
+                boolean missing = tc == null || "skipped".equals(tc.outcome); // a disabled test runs as skipped
+                if (!changedInPr && (missing || !tc.passed())) {
                     r.failures.add(new Condition(
-                            tc == null
+                            missing
                                     ? ErrorCode.GATE_SCENARIO_UNVERIFIED.name()
                                     : ErrorCode.GATE_SCENARIO_REGRESSED.name(),
                             scenarioId,
-                            tc == null
+                            missing
                                     ? "verified on base, now missing or disabled"
                                     : "verified on base, now failing: " + tc.message));
                 }

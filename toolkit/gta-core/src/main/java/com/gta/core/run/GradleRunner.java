@@ -84,7 +84,10 @@ public final class GradleRunner extends MavenRunner {
         }
         cmd.add(testTask(paths.module()));
         if (options.testClass() != null) {
-            cmd.addAll(List.of("--tests", options.testClass()));
+            // -Dtest takes a list (A,B); Gradle takes one class per --tests
+            for (String testClass : options.testClass().split(",")) {
+                cmd.addAll(List.of("--tests", testClass.strip()));
+            }
         }
         return cmd;
     }

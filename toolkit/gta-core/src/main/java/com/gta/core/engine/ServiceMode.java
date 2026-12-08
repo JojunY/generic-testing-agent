@@ -41,6 +41,10 @@ final class ServiceMode {
         if (!MODE.equals(st.mode) || st.pending == null || "question".equals(st.pending.type) || st.queue.isEmpty()) {
             return false;
         }
+        // a domain's seed item is planned by its first flow: the copy belongs to the flow that asked, to resume it
+        if (st.activeFlow != null) {
+            st.pending.flowId = st.activeFlow;
+        }
         st.parked.add(st.pending);
         st.pending = null;
         st.activeFlow = st.queue.remove(0);

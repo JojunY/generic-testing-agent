@@ -705,7 +705,9 @@ final class ItemWorkflow {
             }
         }
         s.lastError = lastError(s, code, message);
-        s.lastError.defectFingerprint = FailureClassifier.knownDefectFingerprint(first.failureType, first.message);
+        if (!"known-defect".equals(s.intentOverride)) { // a pin attempt keeps the failure the person confirmed
+            s.lastError.defectFingerprint = FailureClassifier.knownDefectFingerprint(first.failureType, first.message);
+        }
         s.verdict = consistent < 2 ? "flaky" : null;
         if ("catching".equals(item.intent) && consistent == 2) {
             // rule before the assessor (plan §6): did the change make it fail? the base run decides

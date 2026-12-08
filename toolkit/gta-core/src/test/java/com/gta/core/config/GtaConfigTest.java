@@ -59,6 +59,13 @@ class GtaConfigTest {
     }
 
     @Test
+    void shouldNeedAtLeastOneFailureBeforePausingTheRun() throws Exception {
+        GtaConfig c = load("{ \"budgets\": { \"maxConsecutiveFailures\": 0 } }");
+
+        assertEquals(1, c.budgets.maxConsecutiveFailures, "the schema's minimum: 0 would pause every run");
+    }
+
+    @Test
     void shouldReadTheSpecSourceAndRefuseAnUnknownOne() throws Exception {
         assertEquals("gta", load("{}").spec.source);
         assertEquals("openspec", load("{ \"spec\": { \"source\": \"openspec\" } }").spec.source);

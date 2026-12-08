@@ -180,6 +180,19 @@ class GateTest {
     }
 
     @Test
+    void shouldReportADisabledTestOfTheBaseAsUnverified() {
+        TestOutcome skipped = new TestOutcome();
+        skipped.className = TEST_CLASS;
+        skipped.outcome = "skipped";
+        skipped.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(skipped), List.of());
+
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_UNVERIFIED), r.failures.toString());
+        assertFalse(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED), "a disabled test did not fail");
+    }
+
+    @Test
     void shouldRaiseAConcernWhenASpecWithLockedScenariosIsDeleted() throws Exception {
         Files.delete(paths.spec("order.create"));
 

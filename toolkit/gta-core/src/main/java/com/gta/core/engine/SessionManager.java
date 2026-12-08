@@ -3,6 +3,7 @@ package com.gta.core.engine;
 import com.gta.core.change.ChangeChecker;
 import com.gta.core.config.GtaConfig;
 import com.gta.core.config.GtaPaths;
+import com.gta.core.error.ErrorCode;
 import com.gta.core.error.GtaException;
 import com.gta.core.plan.PlanItem;
 import com.gta.core.state.ItemStatus;
@@ -103,8 +104,10 @@ final class SessionManager {
                         .filter(f -> ChangeChecker.matchesAny(f, item.ownsFiles))
                         .forEach(f -> cc.backup(f, backup));
             }
-        } catch (GtaException ignored) {
-            // item not in plan any more
+        } catch (GtaException e) {
+            if (e.code() != ErrorCode.USAGE_UNKNOWN_ITEM) {
+                throw e; // a corrupt plan is reported, not read as "not in the plan any more"
+            }
         } catch (UncheckedIOException backupFailed) {
             recovered.put(
                     s.id + " (backup)", "failed: " + backupFailed.getCause().getMessage());

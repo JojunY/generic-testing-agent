@@ -27,6 +27,7 @@ public final class BriefWriter {
     private final GtaPaths paths;
     private final String specSource;
     private final String outputLanguage;
+    private final int maxQuestionsPerRound;
     /** At most this many {@code submit --question} per item (plan §5.10); past it the author decides from the spec. */
     public static final int QUESTIONS_PER_ITEM = 3;
 
@@ -36,14 +37,18 @@ public final class BriefWriter {
 
     /** @param specSource {@code spec.source}: gta, openspec or speckit (plan §3.6) */
     public BriefWriter(GtaPaths paths, String specSource) {
-        this(paths, specSource, "en");
+        this(paths, specSource, "en", 5);
     }
 
-    /** @param outputLanguage {@code output.language}: the language people read questions in (plan §5.10) */
-    public BriefWriter(GtaPaths paths, String specSource, String outputLanguage) {
+    /**
+     * @param outputLanguage {@code output.language}: the language people read questions in (plan §5.10)
+     * @param maxQuestionsPerRound {@code spec.maxQuestionsPerRound}: what the analyst may ask in one round
+     */
+    public BriefWriter(GtaPaths paths, String specSource, String outputLanguage, int maxQuestionsPerRound) {
         this.paths = paths;
         this.specSource = specSource == null ? "gta" : specSource;
         this.outputLanguage = outputLanguage == null ? "en" : outputLanguage;
+        this.maxQuestionsPerRound = maxQuestionsPerRound;
     }
 
     /** First clause with its keyword, the rest as AND - the way the spec writes them. */
@@ -107,7 +112,7 @@ public final class BriefWriter {
                 .append(
                         "- Write the question so it can be answered without opening the spec: what you saw, why it matters,")
                 .append(" and what each option makes the test check.\n")
-                .append("- At most 5 per round, highest impact first.\n")
+                .append("- At most " + maxQuestionsPerRound + " per round, highest impact first.\n")
                 .append("- Write the question and option text in ")
                 .append("zh-CN".equals(outputLanguage) ? "Simplified Chinese (zh-CN)" : "English")
                 .append(", the language the person reads; keep markers (`= current code`, `→`, ids) as they are.\n\n");

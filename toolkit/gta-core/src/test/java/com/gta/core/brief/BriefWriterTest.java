@@ -137,6 +137,14 @@ class BriefWriterTest {
         org.junit.jupiter.api.Assertions.assertFalse(analyze.contains("## Notes from people"), analyze);
     }
 
+    @Test
+    void shouldGiveTheAnalystTheConfiguredQuestionLimit() throws Exception {
+        String analyze = Files.readString(new BriefWriter(new GtaPaths(root), "gta", "en", 3)
+                .analyze(14, "s1:0014", "order.create", null, "rest-api", List.of(), List.of(), List.of(), true));
+
+        assertTrue(analyze.contains("At most 3 per round"), "spec.maxQuestionsPerRound, which submit enforces");
+    }
+
     @org.junit.jupiter.api.Test
     void shouldAskForTestsAtTheServiceJavaLevel() {
         org.junit.jupiter.api.Assertions.assertTrue(BriefWriter.javaLine(21).startsWith("Java 21 "));

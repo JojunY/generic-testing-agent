@@ -3,7 +3,10 @@ package com.gta.core.engine;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
+import com.gta.core.error.ErrorCode;
+import com.gta.core.error.GtaException;
 import com.gta.core.state.WorkState;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -58,6 +61,22 @@ class SessionManagerTest {
         assertEquals(com.gta.core.state.ItemStatus.REVIEWING, review.status, "the review waits for the new session");
         assertNull(review.token, "a verdict with the old session's token is refused");
         assertNull(analyze.token, "so is a spec submitted with the old session's token");
+    }
+
+    @Test
+    void shouldReportACorruptPlanInsteadOfSkippingTheBackup() throws Exception {
+        WorkState st = session(Instant.now().toString());
+        WorkState.ItemState editing = new WorkState.ItemState();
+        editing.id = "order.create/s01#component-01";
+        editing.status = com.gta.core.state.ItemStatus.AUTHORING;
+        st.items.put(editing.id, editing);
+        EngineContext ctx = new EngineContext(root);
+        java.nio.file.Files.createDirectories(ctx.paths.plan().getParent());
+        java.nio.file.Files.writeString(ctx.paths.plan(), "{ not json");
+
+        GtaException e = assertThrows(GtaException.class, () -> ctx.sessions.touchSession(st, true));
+
+        assertEquals(ErrorCode.STATE_CORRUPT, e.code());
     }
 
     @Test

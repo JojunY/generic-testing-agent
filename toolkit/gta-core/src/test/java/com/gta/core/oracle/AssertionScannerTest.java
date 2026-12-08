@@ -569,4 +569,31 @@ class AssertionScannerTest {
 
         assertFalse(before.equals(scanSource(body).watchedHash()), "the usual Spring form of @Sql is an input too");
     }
+
+    @Test
+    void shouldLockANumberWrittenWithDigitSeparators() throws Exception {
+        String source = TEST.replace(
+                        "assertThat(total).isEqualTo(\"99.99\");",
+                        "assertThat(balance()).isEqualTo(1_000_000L);\n            assertThat(limit()).isEqualTo(LIMIT);")
+                .replace(
+                        "static final String CREATED",
+                        "static final long LIMIT = 50_000L;\n    static final String CREATED");
+        AssertionScanner.ScenarioOracle o = AssertionScanner.scan(write(source), "order.create/s02", null);
+        List<String> then = List.of("1000000", "50000");
+
+        assertEquals(List.of(), AssertionScanner.missingThenLiterals(then, o.tokens()));
+        assertEquals(
+                List.of("assertThat(balance()).isEqualTo(1_000_000L)"),
+                OracleLock.lockedStatements(o.assertionStatements(), List.of("1000000")),
+                "1_000_000L asserts the value 1000000, so its assertion is locked");
+    }
+
+    @Test
+    void shouldReadADecimalWithTrailingZerosAsTheSameValue() {
+        assertTrue(AssertionScanner.holds("12.50", "12.5"));
+        assertTrue(AssertionScanner.holds("12.500", "12.5"));
+        assertFalse(AssertionScanner.holds("12.51", "12.5"));
+        assertFalse(AssertionScanner.holds("12.505", "12.5"));
+        assertFalse(AssertionScanner.holds("112.5", "12.5"));
+    }
 }

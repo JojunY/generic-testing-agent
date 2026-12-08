@@ -401,11 +401,13 @@ final class SpecWorkflow {
             if (!issues.isEmpty()) {
                 sw.attempts++;
                 store.save(st);
-                throw new GtaException(
+                GtaException invalid = new GtaException(
                                 ErrorCode.POLICY_SPEC_INVALID,
                                 issues.size() + " lint issue(s) in " + specRel,
                                 "Fix them and run ./gtaw submit --spec " + flowId + " --token " + token + " again")
                         .detail("issues", issues);
+                // the downgrade is already written: the resubmitted spec no longer shows why
+                throw notes.isEmpty() ? invalid : invalid.detail("notes", notes);
             }
             String status = edited.status();
             String rev = edited.rev();

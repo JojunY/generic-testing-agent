@@ -269,6 +269,27 @@ class EngineTest {
     }
 
     @Test
+    void shouldKeepTheConfirmedFailureWhenAPinnedTestFailsDifferently() {
+        WorkState st = state(ItemStatus.REPAIRING);
+        WorkState.ItemState s = st.items.get(ITEM);
+        s.intentOverride = "known-defect";
+        s.lastError = ItemWorkflow.lastError(s, ErrorCode.TEST_ASSERTION_FAILED, "expected 1 order but was 2");
+        s.lastError.defectFingerprint = "a1b2c3d4e5f6";
+        store.save(st);
+        RunResult differently = outcome("failed");
+        differently.cases.get(0).code = ErrorCode.TEST_ASSERTION_FAILED.name();
+        differently.cases.get(0).message = "Known defect now fails differently (fingerprint 0f0f0f0f0f0f)";
+        runner.then(differently);
+
+        engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(
+                "a1b2c3d4e5f6",
+                item().lastError.defectFingerprint,
+                "the repair brief still names the failure the person confirmed");
+    }
+
+    @Test
     void shouldRefuseAKnownDefectPinNoHumanConfirmed() {
         store.save(state(ItemStatus.AUTHORING));
         runner.then(outcome("known-defect"));

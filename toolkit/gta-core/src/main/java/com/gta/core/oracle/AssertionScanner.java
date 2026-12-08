@@ -475,10 +475,7 @@ public final class AssertionScanner {
             } else if (lit.isBooleanLiteralExpr()) {
                 tokens.add(String.valueOf(lit.asBooleanLiteralExpr().getValue())); // e.g. isEqualTo(true)
             } else if (!lit.isNullLiteralExpr()) {
-                String raw = lit.toString();
-                // a type suffix goes (3L is 3), but in 0xFF the F is a digit: a hex literal only has the L suffix
-                String number = raw.replaceAll(raw.matches("0[xX].*") ? "[lL]$" : "[lLdDfF]$", "")
-                        .replace("_", "");
+                String number = number(lit.toString());
                 // -1 is a unary minus on 1: the expected value is -1, and isEqualTo(-1) must not satisfy a THEN of 1
                 boolean negative = lit.getParentNode().orElse(null) instanceof UnaryExpr u
                         && u.getOperator() == UnaryExpr.Operator.MINUS;
@@ -557,6 +554,12 @@ public final class AssertionScanner {
         return copy;
     }
 
+    /** A numeric literal as its value: a type suffix goes (3L is 3, but in 0xFF the F is a digit), and 1_000 is 1000. */
+    static String number(String raw) {
+        return raw.replaceAll(raw.matches("0[xX].*") ? "[lL]$" : "[lLdDfF]$", "")
+                .replace("_", "");
+    }
+
     static Map<String, String> constants(CompilationUnit cu) {
         Map<String, String> out = new HashMap<>();
         for (FieldDeclaration f : cu.findAll(FieldDeclaration.class)) {
@@ -570,7 +573,11 @@ public final class AssertionScanner {
                                 v.getNameAsString(),
                                 init.isStringLiteralExpr()
                                         ? init.asStringLiteralExpr().asString()
-                                        : init.toString()));
+                                        : init.isIntegerLiteralExpr()
+                                                        || init.isLongLiteralExpr()
+                                                        || init.isDoubleLiteralExpr()
+                                                ? number(init.toString())
+                                                : init.toString()));
             }
         }
         return out;
@@ -611,11 +618,14 @@ public final class AssertionScanner {
 
     /**
      * A longer value may hold the expected one (a message, a JSON body), but not as part of another number: -100,
-     * 1000 and 100.5 do not assert 100; 100.00 does.
+     * 1000 and 100.5 do not assert 100; 100.00 does, and 12.50 asserts 12.5.
      */
     static boolean holds(String token, String lit) {
         String before = Character.isDigit(lit.charAt(0)) ? "(?<![0-9.-])" : "";
-        String after = Character.isDigit(lit.charAt(lit.length() - 1)) ? "(?![0-9]|\\.[0-9]*[1-9])" : "";
+        // only zeros may follow: 100.00 holds 100 and 12.50 holds 12.5
+        String after = !Character.isDigit(lit.charAt(lit.length() - 1))
+                ? ""
+                : lit.contains(".") ? "(?!0*[1-9])" : "(?![0-9]|\\.[0-9]*[1-9])";
         return Pattern.compile(before + Pattern.quote(lit) + after)
                 .matcher(token)
                 .find();

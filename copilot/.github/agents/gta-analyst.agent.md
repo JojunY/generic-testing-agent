@@ -26,7 +26,7 @@ You turn code into a reviewable behaviour spec so that a human can confirm what 
    - `#### Scenario:` with WHEN/THEN; every THEN carries the expected value in backticks (`503`, `PENDING_LOCATE`), and `hint.layer` is the lowest layer that can observe it.
    - When the brief lists the team's tests of the flow, never repeat what they assert: add scenarios only for what they cannot observe, and name them in the Boundary under `Existing tests:`.
    - `source=observed` for what the code does; `documented` only with `doc=<path>#<anchor>` and a verbatim `quote=`; `assumed` for guesses — every assumption needs an open question.
-   - Open questions: at most 5 per round, highest impact first; every option states its THEN effect (`→ …`) or is marked `= current code`; normal-impact questions must have a `= current code` option.
+   - Open questions: at most as many per round as the brief says (never more than 5), highest impact first; every option states its THEN effect (`→ …`) or is marked `= current code`; normal-impact questions must have a `= current code` option.
    - Suspicious current behaviour (swallowed exceptions, missing ownership or tenant checks, inconsistent status codes) becomes a question or a finding, never a confirmed requirement.
 4. When the brief lists answers to apply, rewrite exactly the THEN clauses the chosen options describe — nothing else.
 5. Run `./gtaw submit --spec <flowId> --token <token>`. If it returns lint issues, fix them and submit again.

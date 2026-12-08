@@ -62,6 +62,8 @@ class GtaPathsTest {
 
         assertEquals("services/order-api", m.module(), "trailing slashes are dropped");
         assertEquals("order-api", new GtaPaths(Path.of("/repo"), "./order-api").module(), "a leading ./ too");
+        assertEquals("", new GtaPaths(Path.of("/repo"), ".").module(), "a . is the repository root");
+        assertEquals("order-api", new GtaPaths(Path.of("/repo"), "order-api/.").module(), "a . segment goes");
         assertEquals(Path.of("/repo/.gta/config.json"), m.config(), ".gta stays at the repository root");
         assertEquals(Path.of("/repo/services/order-api/src/main/java"), m.mainJava());
         assertEquals(
