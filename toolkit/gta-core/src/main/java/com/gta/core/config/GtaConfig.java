@@ -191,5 +191,7 @@ public class GtaConfig {
         budgets.maxChecksPerItem = Math.min(Math.max(budgets.maxChecksPerItem, 1), 20);
         budgets.maxItemsPerSession = Math.min(Math.max(budgets.maxItemsPerSession, 1), 10);
         budgets.maxConsecutiveFailures = Math.max(budgets.maxConsecutiveFailures, 1); // 0 pauses every run
+        budgets.nodeTimeoutMinutes = Math.max(budgets.nodeTimeoutMinutes, 1); // 0 would kill every test run
+        budgets.sessionIdleMinutes = Math.max(budgets.sessionIdleMinutes, 1); // 0 would make every session stale
     }
 }

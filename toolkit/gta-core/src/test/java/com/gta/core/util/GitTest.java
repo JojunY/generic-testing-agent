@@ -164,6 +164,17 @@ class GitTest {
     }
 
     @Test
+    void shouldSkipAnUntrackedPathThatNoLongerExists() throws Exception {
+        commitFile("a.txt", "a\n");
+        Files.writeString(root.resolve("a.txt"), "changed\n");
+
+        Optional<String> sha = git.commit(List.of("a.txt", "gone.json"), "test: change a");
+
+        assertTrue(sha.isPresent(), "git add would refuse the whole commit over the missing path");
+        assertEquals(Optional.empty(), git.commit(List.of("gone.json"), "nothing"));
+    }
+
+    @Test
     void shouldUnstageThePathsWhenTheCommitFails() throws Exception {
         commitFile("a.txt", "a\n");
         // signing that cannot work makes git commit fail after git add
