@@ -8,6 +8,7 @@ import com.github.javaparser.ast.body.FieldDeclaration;
 import com.github.javaparser.ast.body.MethodDeclaration;
 import com.github.javaparser.ast.body.VariableDeclarator;
 import com.github.javaparser.ast.expr.AnnotationExpr;
+import com.github.javaparser.ast.expr.ClassExpr;
 import com.github.javaparser.ast.expr.Expression;
 import com.github.javaparser.ast.expr.FieldAccessExpr;
 import com.github.javaparser.ast.expr.LiteralExpr;
@@ -230,6 +231,10 @@ public final class AssertionScanner {
             return new ScenarioOracle(0, List.of(), Set.of(), "");
         }
         CompilationUnit cu = parsed.getResult().get();
+        // a longer wait or timeout is a normal repair (plan §5.3 item 3): it is neither locked nor a watched input
+        cu.findAll(LiteralExpr.class).stream()
+                .filter(AssertionScanner::isDuration)
+                .forEach(lit -> lit.replace(new NameExpr("duration")));
         Map<String, String> constants = constants(cu);
         Map<String, Expression> constantLiterals = constantLiterals(cu);
         List<String> statements = new ArrayList<>();
@@ -490,6 +495,11 @@ public final class AssertionScanner {
         for (FieldAccessExpr f : stmt.findAll(FieldAccessExpr.class)) {
             if (!inStimulus(f)) {
                 addSymbol(f.getNameAsString(), constants, tokens);
+            }
+        }
+        for (ClassExpr c : stmt.findAll(ClassExpr.class)) {
+            if (!inStimulus(c) && c.getType().isClassOrInterfaceType()) {
+                tokens.add(c.getType().asClassOrInterfaceType().getNameAsString()); // isInstanceOf(XException.class)
             }
         }
         for (MethodCallExpr c : stmt.findAll(MethodCallExpr.class)) {

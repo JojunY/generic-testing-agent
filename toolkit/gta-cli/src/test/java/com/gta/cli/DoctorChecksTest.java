@@ -56,6 +56,10 @@ class DoctorChecksTest {
 
         Files.writeString(root.resolve(".gta/config.json"), "{\"build\":{\"module\":\"./api\"}}");
         assertEquals("ok", status(root, "modules"), "build.module may start with ./");
+
+        pom(root, "<modules><module>./api/</module></modules>");
+        Files.writeString(root.resolve(".gta/config.json"), "{\"build\":{\"module\":\"api\"}}");
+        assertEquals("ok", status(root, "modules"), "a <module> may start with ./ or end with / too");
     }
 
     @Test

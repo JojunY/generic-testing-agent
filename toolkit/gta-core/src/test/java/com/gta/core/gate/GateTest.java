@@ -150,6 +150,30 @@ class GateTest {
     }
 
     @Test
+    void shouldApplyNoWaiverWhenAnEntryOfTheWaiverFileIsBad() throws Exception {
+        String valid = "{\"code\":\"GATE_SCENARIO_REGRESSED\",\"target\":\"order.create/s01\","
+                + "\"reason\":\"known\",\"expires\":\"2999-01-01\"}";
+        String bad = "{\"code\":\"X\",\"target\":\"y\",\"expires\":\"soon\"}";
+        git("checkout", "-q", "main");
+        Files.writeString(paths.waivers(), "[" + valid + "," + bad + "]");
+        git("add", "-A");
+        git("commit", "-qm", "waivers with a bad entry");
+        git("checkout", "-q", "-b", "feature-2");
+        TestOutcome failed = new TestOutcome();
+        failed.className = TEST_CLASS;
+        failed.outcome = "failed";
+        failed.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(failed), List.of());
+
+        assertEquals("fail", r.decision, "a waiver file that cannot be read to the end waives nothing");
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED));
+        assertTrue(
+                r.concerns.stream().anyMatch(c -> c.code.equals(ErrorCode.GATE_WAIVERS_UNREADABLE.name())),
+                r.concerns.toString());
+    }
+
+    @Test
     void shouldFailClosedWhenTheBaseShardIsUnreadable() throws Exception {
         git("checkout", "-q", "main");
         Files.writeString(paths.oracleShard("order.create"), "{ <<<<<<< conflict");
