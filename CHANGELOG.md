@@ -33,6 +33,14 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- Oracle and expected values: numbers with digit separators (`1_000_000L`, constants too) and decimals with trailing zeros (`12.50` for `12.5`) count as the value; an expected exception type (`isInstanceOf`, `assertThrows`) counts as an asserted THEN value; a longer wait or timeout is no longer read as an input bent after a failure.
+- Gate: a scenario approved on the base before its lock was taken again is still checked, and taking that lock again is no oracle change without a spec change; a disabled locked test fails as `GATE_SCENARIO_UNVERIFIED`; a waiver file with a bad entry waives nothing; `gate waive` refuses waivers the gate could never apply.
+- Items: a failed pin attempt keeps the confirmed defect fingerprint; an author's open question survives a switch of flow; a passed item that verify reopens gets a fresh attempt and check budget; an item cancelled because a person said the spec is wrong is planned again once the spec is re-approved.
+- Service mode: a parked decision about a shared seed item resumes the flow that asked it.
+- Spec submit reports a `documented` → `observed` downgrade also when it fails lint; `next --takeover` recovers a review round whose baseline commit was rewritten, and reports a corrupt `plan.json` instead of skipping the backup.
+- Gradle smoke runs pass one `--tests` per seed class; `Git.commit` skips a deleted untracked path; the report skips a spec without a `flowId`.
+- Config: `schemaVersion`, the 0–1 ratios, `environments.oracle.testUrl`, `build.cucumber`, and the floors of `maxConsecutiveFailures`, `nodeTimeoutMinutes` and `sessionIdleMinutes` follow the schema; `build.module` `.` is the repository root; `doctor` normalises `<module>` entries; the analyst brief gives `spec.maxQuestionsPerRound`.
+- Profiling tells migration and BPMN flows apart from code flows of the same id, and a holder class never yields the reserved foundation domain.
 - Moving to another flow (`--target`, incident or service mode) while an item is mid-work treats the item as interrupted: it goes back to pending (its files backed up), or its review round runs the test again first. Its old scope baseline used to count the other flow's uncommitted work as its own and revert it.
 - Service mode: a parked copy of a seed item's decision that the person settled through another flow is dropped and its flow goes on with its other items; it used to stop that flow, and a naming conflict was asked once per flow.
 - The impact of a PR no longer lists every key of a Latin-1 `.properties` file as changed.
