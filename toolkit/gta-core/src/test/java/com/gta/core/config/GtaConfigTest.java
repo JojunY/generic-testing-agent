@@ -74,6 +74,20 @@ class GtaConfigTest {
     }
 
     @Test
+    void shouldRefuseWhatTheConfigSchemaRefuses() {
+        for (String json : java.util.List.of(
+                "{ \"schemaVersion\": \"2.0\" }",
+                "{ \"qualityGates\": { \"concernsCharacterizationRatio\": 1.5 } }",
+                "{ \"qualityGates\": { \"mutation\": { \"minStrength\": -0.1 } } }",
+                "{ \"environments\": { \"oracle\": { \"testUrl\": \"jdbc:postgresql://db/test\" } } }")) {
+            assertEquals(
+                    ErrorCode.CONFIG_INVALID,
+                    assertThrows(GtaException.class, () -> load(json)).code(),
+                    json);
+        }
+    }
+
+    @Test
     void shouldReadTheSpecSourceAndRefuseAnUnknownOne() throws Exception {
         assertEquals("gta", load("{}").spec.source);
         assertEquals("openspec", load("{ \"spec\": { \"source\": \"openspec\" } }").spec.source);

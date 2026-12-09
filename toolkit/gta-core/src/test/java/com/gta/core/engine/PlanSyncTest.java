@@ -76,6 +76,23 @@ class PlanSyncTest {
     }
 
     @Test
+    void shouldPlanAgainAnItemWhoseSpecAPersonSentBackEvenWhenTheScenarioStaysTheSame() {
+        sync();
+        WorkState.ItemState sentBack = st.items.get(OrderServiceTestData.ITEM);
+        sentBack.status = ItemStatus.CANCELLED;
+        sentBack.specSentBack = true; // "the spec is wrong", and the person then confirmed the same expectation
+        WorkState.ItemState declined = new WorkState.ItemState();
+        declined.id = "order#foundation-01";
+        declined.status = ItemStatus.CANCELLED; // a person cancelled it for another reason
+        st.items.put(declined.id, declined);
+
+        sync();
+
+        assertEquals(ItemStatus.PENDING, st.items.get(OrderServiceTestData.ITEM).status, "it is tested again");
+        assertEquals(ItemStatus.CANCELLED, st.items.get(declined.id).status, "other cancellations stand");
+    }
+
+    @Test
     void shouldSendAnItemAPersonSentBackToItsAuthorInsteadOfAdoptingIt() {
         sync();
         WorkState.ItemState s01 = st.items.get(OrderServiceTestData.ITEM);

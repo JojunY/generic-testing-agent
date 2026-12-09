@@ -257,6 +257,7 @@ class TriageTest {
         decide("defect", "B");
 
         assertEquals(ItemStatus.CANCELLED, s.status);
+        assertTrue(s.specSentBack, "the re-approved spec plans it again");
         assertTrue(st.specWork.get("order.create").needsRevision);
         assertTrue(SpecParser.parse(paths.spec("order.create")).status().equals("in-review"));
     }

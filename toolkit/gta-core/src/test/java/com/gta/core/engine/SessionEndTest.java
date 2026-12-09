@@ -84,6 +84,26 @@ class SessionEndTest {
     }
 
     @Test
+    void shouldGiveAnUnstableItemAFreshBudget() {
+        OrderServiceTestData.plan(paths, OrderServiceTestData.item());
+        WorkState st = new WorkState();
+        WorkState.ItemState s = new WorkState.ItemState();
+        s.id = OrderServiceTestData.ITEM;
+        s.status = ItemStatus.PASSED;
+        s.attempts = 1; // it passed after one repair
+        s.checks = 6;
+        st.items.put(s.id, s);
+        RunResult failed = new RunResult();
+        failed.timedOut = true;
+
+        new EngineContext(root, new TestRunnerFake().then(failed)).sessionEnd.verifyInternal(st, List.of(s.id));
+
+        assertEquals(ItemStatus.TRIAGING, s.status);
+        assertEquals(0, s.attempts, "a reopened item gets its repairs before it goes to a person");
+        assertEquals(0, s.checks);
+    }
+
+    @Test
     void shouldSayHowManyLockedScenariosTheGateChecked() {
         Messages en = Messages.of("en");
         Messages zh = Messages.of("zh-CN");

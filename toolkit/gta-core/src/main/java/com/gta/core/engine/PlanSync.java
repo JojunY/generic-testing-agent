@@ -62,7 +62,7 @@ final class PlanSync {
         for (PlanItem f : fresh) {
             PlanItem old = existing.remove(f.id);
             WorkState.ItemState s = st.items.get(f.id);
-            if (old != null && s != null && old.scenarioRevision.equals(f.scenarioRevision)) {
+            if (old != null && s != null && !s.specSentBack && old.scenarioRevision.equals(f.scenarioRevision)) {
                 old.priority = f.priority; // derived from the spec: an item planned by an earlier version catches up
                 result.add(old);
                 continue;

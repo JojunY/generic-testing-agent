@@ -123,6 +123,11 @@ public class WorkState {
         public boolean inputsChangedAfterAssertion;
         public boolean structuralOracleChange;
         public String intentOverride;
+        /**
+         * Cancelled because a person said the spec is wrong: the revised spec plans the item again, also when it keeps
+         * the scenario as it was.
+         */
+        public boolean specSentBack;
         /** A human allowed gta to add its tests to a developer's existing test class of the same name (plan §9.3). */
         public boolean sharesDeveloperFile;
         /** Catching tests: how the failing test does on the PR's base ({@code passes}, {@code fails}, {@code unknown}). */

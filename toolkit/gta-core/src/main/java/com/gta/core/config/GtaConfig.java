@@ -146,6 +146,12 @@ public class GtaConfig {
     }
 
     void validate() {
+        if (!"1.0".equals(schemaVersion)) {
+            throw new GtaException(
+                    ErrorCode.CONFIG_INVALID,
+                    "schemaVersion must be 1.0, not " + schemaVersion,
+                    "Fix .gta/config.json");
+        }
         if (!List.of("en", "zh-CN").contains(output.language)) {
             throw new GtaException(
                     ErrorCode.CONFIG_INVALID,
@@ -178,6 +184,22 @@ public class GtaConfig {
                     "qualityGates.mutation.mode must be advisory or enforced",
                     "Fix .gta/config.json");
         }
+        if (!isRatio(qualityGates.concernsCharacterizationRatio) || !isRatio(qualityGates.mutation.minStrength)) {
+            throw new GtaException(
+                    ErrorCode.CONFIG_INVALID,
+                    "qualityGates.concernsCharacterizationRatio and mutation.minStrength must be between 0 and 1",
+                    "Fix .gta/config.json");
+        }
+        if (environments.oracle.testUrl != null && !environments.oracle.testUrl.startsWith("jdbc:oracle:")) {
+            throw new GtaException(
+                    ErrorCode.CONFIG_INVALID,
+                    "environments.oracle.testUrl must start with jdbc:oracle:",
+                    "Fix .gta/config.json");
+        }
+    }
+
+    private static boolean isRatio(double value) {
+        return value >= 0 && value <= 1;
     }
 
     /** Organisation floors: a repository may tighten these values but never loosen them. */

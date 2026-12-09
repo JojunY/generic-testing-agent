@@ -764,10 +764,10 @@ A working-state file that cannot be read is moved aside as `*.corrupt-<time>` an
 | `triaging` | `spec-error` with an `observed` or `defaulted` oracle | `repairing` (gtaw corrects the THEN from the actual value, bumps the revision and relocks on the new value; the change is listed for re-confirmation, see §3.2) |
 | `triaging` | `product-defect` / `oracle-defect` / `spec-error` (source `confirmed` or `documented`) / `spec-gap` / `environment` / `expected-change` | `needs-human` (each case in §5.5) |
 | `needs-human` | a person confirms the defect | `pending`, then the pinned run → `defect-found` |
-| `needs-human` | a person says the spec is wrong or must change | `cancelled`; the spec goes back to `in-review` |
+| `needs-human` | a person says the spec is wrong or must change | `cancelled`; the spec goes back to `in-review`; once it is approved again the item is planned again, also when the scenario did not change |
 | `needs-human` | a person retries after handling it | `pending` (attempts and checks reset) |
 | any state → `repairing` | attempts reached N, or the same error fingerprint twice in a row | `needs-human` |
-| `passed` | verify fails (stability, can-fail check) | `triaging` / `repairing` |
+| `passed` | verify fails (stability, can-fail check) | `triaging` / `repairing` (attempts and checks reset) |
 | `defect-found` | the defect is fixed and the test passes | `passed` (intent becomes `hardening`) |
 | any non-terminal state | spec withdrawn, or scenario revised | `cancelled` |
 | `authoring` / `repairing` | the session is taken over (or went idle) | `pending` (files backed up first) |

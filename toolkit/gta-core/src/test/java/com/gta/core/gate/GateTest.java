@@ -203,6 +203,66 @@ class GateTest {
                 r.failures.toString());
     }
 
+    /** The base approves a new expectation of s01 while its shard still holds the lock of the old one. */
+    private String approveOnBaseBeforeTheTestFollows() {
+        git("checkout", "-q", "main");
+        String revised = SpecTestData.CREATE_ORDER
+                .replace("status=draft", "status=approved rev=R3")
+                .replace("the total is `50.00`", "the total is `55.00`");
+        try {
+            Files.writeString(paths.spec("order.create"), revised);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        git("commit", "-qam", "approve R3");
+        git("checkout", "-q", "-B", "feature");
+        return SpecParser.parseText(revised)
+                .scenario("order.create/s01")
+                .orElseThrow()
+                .revision();
+    }
+
+    @Test
+    void shouldStillCheckALockedScenarioThisPrDidNotChangeWhenItsShardLagsBehindTheSpec() {
+        approveOnBaseBeforeTheTestFollows();
+        TestOutcome failed = new TestOutcome();
+        failed.className = TEST_CLASS;
+        failed.outcome = "failed";
+        failed.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(failed), List.of());
+
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED), "this PR changed no spec: " + r.failures);
+    }
+
+    @Test
+    void shouldAcceptTheLockOfALaggingScenarioTakenAgainForTheApprovedSpec() throws Exception {
+        String revision = approveOnBaseBeforeTheTestFollows();
+        Files.writeString(paths.testSource(TEST_CLASS), TEST_V1.replace("\"50.00\"", "\"55.00\""));
+        OracleShard.Entry e = new OracleShard.Entry();
+        e.scenarioRevision = revision;
+        e.tokens = List.of("201", "55.00");
+        e.fingerprint = OracleLock.fingerprint(OracleLock.lockedStatements(
+                AssertionScanner.scan(paths.testSource(TEST_CLASS), "order.create/s01", paths.testResources())
+                        .assertionStatements(),
+                e.tokens));
+        e.testClass = TEST_CLASS;
+        e.source = "observed";
+        OracleShard.write(paths.oracleShard("order.create"), Map.of(ITEM, e));
+
+        Gate.Result r = gate();
+
+        assertFalse(failedWith(r, ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC), "the base approved it: " + r.failures);
+    }
+
+    @Test
+    void shouldStillFailAnAssertionChangeWhenALaggingLockIsNotTakenAgain() throws Exception {
+        approveOnBaseBeforeTheTestFollows();
+        Files.writeString(paths.testSource(TEST_CLASS), TEST_V1.replace("\"50.00\"", "\"60.00\""));
+
+        assertTrue(failedWith(gate(), ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC));
+    }
+
     @Test
     void shouldReportADisabledTestOfTheBaseAsUnverified() {
         TestOutcome skipped = new TestOutcome();
