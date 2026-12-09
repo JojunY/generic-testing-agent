@@ -600,6 +600,28 @@ public final class GtaCli implements Callable<Integer> {
                         "Waivers may last at most 90 days",
                         "Pick an earlier --expires");
             }
+            if (exp.isBefore(LocalDate.now())) {
+                throw new GtaException(
+                        ErrorCode.USAGE_INVALID_ARGUMENT,
+                        "--expires " + expires + " is in the past; the gate would ignore this waiver",
+                        "Pick a date from today up to 90 days ahead");
+            }
+            // the gate matches the code exactly and only failures can be waived (waivers.v1.schema.json)
+            boolean failureCode = java.util.Arrays.stream(ErrorCode.values())
+                    .anyMatch(c -> c.category == ErrorCode.Category.GATE_FAILED
+                            && c.name().equals(code));
+            if (!failureCode) {
+                throw new GtaException(
+                        ErrorCode.USAGE_INVALID_ARGUMENT,
+                        code + " is not a gate failure code, so a waiver for it would never apply",
+                        "Use the code the gate reported, e.g. GATE_SCENARIO_REGRESSED");
+            }
+            if (reason.strip().length() < 10) {
+                throw new GtaException(
+                        ErrorCode.USAGE_INVALID_ARGUMENT,
+                        "--reason is too short",
+                        "Say in at least 10 characters why the gate may pass anyway; reviewers read it");
+            }
             Path file = new GtaPaths(gate.parent.root).waivers();
             List<Map<String, Object>> list = new ArrayList<>();
             if (Files.exists(file)) {

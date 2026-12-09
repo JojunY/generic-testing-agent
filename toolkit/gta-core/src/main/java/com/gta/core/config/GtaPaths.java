@@ -1,9 +1,11 @@
 package com.gta.core.config;
 
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * All well-known locations inside a service repository (plan §5.2, §10.1). {@code root} is the repository root, where
@@ -19,7 +21,12 @@ public record GtaPaths(Path root, String module) {
     public static final String TEST_RESOURCES = "src/test/resources";
 
     public GtaPaths {
-        module = module == null ? "" : module.replace('\\', '/').replaceAll("^(?:\\./|/)+|/+$", "");
+        // ./order-api, order-api/ and . name the module as git paths do: order-api, or "" for the root
+        module = module == null
+                ? ""
+                : Arrays.stream(module.replace('\\', '/').split("/"))
+                        .filter(part -> !part.isEmpty() && !part.equals("."))
+                        .collect(Collectors.joining("/"));
     }
 
     public GtaPaths(Path root) {

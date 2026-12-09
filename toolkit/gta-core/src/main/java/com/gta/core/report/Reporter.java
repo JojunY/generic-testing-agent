@@ -223,7 +223,13 @@ public final class Reporter {
             return out;
         }
         try (Stream<Path> files = Files.walk(paths.specs())) {
-            files.filter(p -> p.toString().endsWith(".spec.md")).sorted().forEach(p -> out.add(SpecParser.parse(p)));
+            // a spec without a valid flowId header has no oracle shard and fails lint; it has no traceability row
+            files.filter(p -> p.toString().endsWith(".spec.md"))
+                    .sorted()
+                    .map(SpecParser::parse)
+                    .filter(s -> s.flowId() != null
+                            && Ids.FLOW_ID.matcher(s.flowId()).matches())
+                    .forEach(out::add);
         } catch (IOException e) {
             // no specs
         }

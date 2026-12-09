@@ -762,10 +762,10 @@ always:
 | `triaging` | `spec-error`，且 oracle 来源是 `observed` 或 `defaulted` | `repairing`（gtaw 用实际值修正 THEN、提升修订号、按新值重新上锁；变更列入待复核清单，见 §3.2） |
 | `triaging` | `product-defect` / `oracle-defect` / `spec-error`（来源是 `confirmed` 或 `documented`）/ `spec-gap` / `environment` / `expected-change` | `needs-human`（每种情况见 §5.5） |
 | `needs-human` | 人确认缺陷 | `pending`，固定运行后 → `defect-found` |
-| `needs-human` | 人判定规格有误或需要修改 | `cancelled`；规格退回 `in-review` |
+| `needs-human` | 人判定规格有误或需要修改 | `cancelled`；规格退回 `in-review`；规格再次批准后该条目重新规划，即使场景没有变化 |
 | `needs-human` | 人处理后重试 | `pending`（attempts 和 checks 清零） |
 | 任意状态 → `repairing` | attempts 已达 N，或同一错误指纹连续出现两次 | `needs-human` |
-| `passed` | verify 不通过（稳定性、能失败检查） | `triaging` / `repairing` |
+| `passed` | verify 不通过（稳定性、能失败检查） | `triaging` / `repairing`（attempts 和 checks 清零） |
 | `defect-found` | 缺陷被修复后，测试通过 | `passed`（intent 改为 `hardening`） |
 | 任意非终态 | 规格撤销，或 scenario 修订 | `cancelled` |
 | `authoring` / `repairing` | 会话被接管（或空闲超时） | `pending`（先备份文件） |

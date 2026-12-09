@@ -150,6 +150,30 @@ class GateTest {
     }
 
     @Test
+    void shouldApplyNoWaiverWhenAnEntryOfTheWaiverFileIsBad() throws Exception {
+        String valid = "{\"code\":\"GATE_SCENARIO_REGRESSED\",\"target\":\"order.create/s01\","
+                + "\"reason\":\"known\",\"expires\":\"2999-01-01\"}";
+        String bad = "{\"code\":\"X\",\"target\":\"y\",\"expires\":\"soon\"}";
+        git("checkout", "-q", "main");
+        Files.writeString(paths.waivers(), "[" + valid + "," + bad + "]");
+        git("add", "-A");
+        git("commit", "-qm", "waivers with a bad entry");
+        git("checkout", "-q", "-b", "feature-2");
+        TestOutcome failed = new TestOutcome();
+        failed.className = TEST_CLASS;
+        failed.outcome = "failed";
+        failed.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(failed), List.of());
+
+        assertEquals("fail", r.decision, "a waiver file that cannot be read to the end waives nothing");
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED));
+        assertTrue(
+                r.concerns.stream().anyMatch(c -> c.code.equals(ErrorCode.GATE_WAIVERS_UNREADABLE.name())),
+                r.concerns.toString());
+    }
+
+    @Test
     void shouldFailClosedWhenTheBaseShardIsUnreadable() throws Exception {
         git("checkout", "-q", "main");
         Files.writeString(paths.oracleShard("order.create"), "{ <<<<<<< conflict");
@@ -177,6 +201,79 @@ class GateTest {
                         .filter(c -> c.code.equals(ErrorCode.GATE_SHARD_UNREADABLE.name()))
                         .count(),
                 r.failures.toString());
+    }
+
+    /** The base approves a new expectation of s01 while its shard still holds the lock of the old one. */
+    private String approveOnBaseBeforeTheTestFollows() {
+        git("checkout", "-q", "main");
+        String revised = SpecTestData.CREATE_ORDER
+                .replace("status=draft", "status=approved rev=R3")
+                .replace("the total is `50.00`", "the total is `55.00`");
+        try {
+            Files.writeString(paths.spec("order.create"), revised);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        git("commit", "-qam", "approve R3");
+        git("checkout", "-q", "-B", "feature");
+        return SpecParser.parseText(revised)
+                .scenario("order.create/s01")
+                .orElseThrow()
+                .revision();
+    }
+
+    @Test
+    void shouldStillCheckALockedScenarioThisPrDidNotChangeWhenItsShardLagsBehindTheSpec() {
+        approveOnBaseBeforeTheTestFollows();
+        TestOutcome failed = new TestOutcome();
+        failed.className = TEST_CLASS;
+        failed.outcome = "failed";
+        failed.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(failed), List.of());
+
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED), "this PR changed no spec: " + r.failures);
+    }
+
+    @Test
+    void shouldAcceptTheLockOfALaggingScenarioTakenAgainForTheApprovedSpec() throws Exception {
+        String revision = approveOnBaseBeforeTheTestFollows();
+        Files.writeString(paths.testSource(TEST_CLASS), TEST_V1.replace("\"50.00\"", "\"55.00\""));
+        OracleShard.Entry e = new OracleShard.Entry();
+        e.scenarioRevision = revision;
+        e.tokens = List.of("201", "55.00");
+        e.fingerprint = OracleLock.fingerprint(OracleLock.lockedStatements(
+                AssertionScanner.scan(paths.testSource(TEST_CLASS), "order.create/s01", paths.testResources())
+                        .assertionStatements(),
+                e.tokens));
+        e.testClass = TEST_CLASS;
+        e.source = "observed";
+        OracleShard.write(paths.oracleShard("order.create"), Map.of(ITEM, e));
+
+        Gate.Result r = gate();
+
+        assertFalse(failedWith(r, ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC), "the base approved it: " + r.failures);
+    }
+
+    @Test
+    void shouldStillFailAnAssertionChangeWhenALaggingLockIsNotTakenAgain() throws Exception {
+        approveOnBaseBeforeTheTestFollows();
+        Files.writeString(paths.testSource(TEST_CLASS), TEST_V1.replace("\"50.00\"", "\"60.00\""));
+
+        assertTrue(failedWith(gate(), ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC));
+    }
+
+    @Test
+    void shouldReportADisabledTestOfTheBaseAsUnverified() {
+        TestOutcome skipped = new TestOutcome();
+        skipped.className = TEST_CLASS;
+        skipped.outcome = "skipped";
+        skipped.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(skipped), List.of());
+
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_UNVERIFIED), r.failures.toString());
+        assertFalse(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED), "a disabled test did not fail");
     }
 
     @Test

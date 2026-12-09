@@ -59,6 +59,35 @@ class GtaConfigTest {
     }
 
     @Test
+    void shouldNeedAtLeastOneFailureBeforePausingTheRun() throws Exception {
+        GtaConfig c = load("{ \"budgets\": { \"maxConsecutiveFailures\": 0 } }");
+
+        assertEquals(1, c.budgets.maxConsecutiveFailures, "the schema's minimum: 0 would pause every run");
+    }
+
+    @Test
+    void shouldKeepTheTimeoutsAtLeastOneMinute() throws Exception {
+        GtaConfig c = load("{ \"budgets\": { \"nodeTimeoutMinutes\": 0, \"sessionIdleMinutes\": -5 } }");
+
+        assertEquals(1, c.budgets.nodeTimeoutMinutes, "0 would kill every test run at once");
+        assertEquals(1, c.budgets.sessionIdleMinutes, "0 would make every session stale at once");
+    }
+
+    @Test
+    void shouldRefuseWhatTheConfigSchemaRefuses() {
+        for (String json : java.util.List.of(
+                "{ \"schemaVersion\": \"2.0\" }",
+                "{ \"qualityGates\": { \"concernsCharacterizationRatio\": 1.5 } }",
+                "{ \"qualityGates\": { \"mutation\": { \"minStrength\": -0.1 } } }",
+                "{ \"environments\": { \"oracle\": { \"testUrl\": \"jdbc:postgresql://db/test\" } } }")) {
+            assertEquals(
+                    ErrorCode.CONFIG_INVALID,
+                    assertThrows(GtaException.class, () -> load(json)).code(),
+                    json);
+        }
+    }
+
+    @Test
     void shouldReadTheSpecSourceAndRefuseAnUnknownOne() throws Exception {
         assertEquals("gta", load("{}").spec.source);
         assertEquals("openspec", load("{ \"spec\": { \"source\": \"openspec\" } }").spec.source);
@@ -74,5 +103,14 @@ class GtaConfigTest {
 
         GtaException e = assertThrows(GtaException.class, () -> load("{ \"build\": { \"tool\": \"ant\" } }"));
         assertEquals(ErrorCode.CONFIG_INVALID, e.code());
+    }
+
+    @Test
+    void shouldReadTheCucumberSettingAndRefuseAnUnknownOne() throws Exception {
+        assertEquals("auto", load("{}").build.cucumber);
+        assertEquals("off", load("{ \"build\": { \"cucumber\": \"off\" } }").build.cucumber);
+
+        GtaException e = assertThrows(GtaException.class, () -> load("{ \"build\": { \"cucumber\": \"OFF\" } }"));
+        assertEquals(ErrorCode.CONFIG_INVALID, e.code(), "a typo must not silently keep the Cucumber suite");
     }
 }

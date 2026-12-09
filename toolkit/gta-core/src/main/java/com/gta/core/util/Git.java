@@ -253,9 +253,16 @@ public final class Git {
 
     /**
      * Commits exactly the given paths (never {@code git add -A}). Returns the new HEAD, or empty when nothing changed.
-     * When the commit fails, the paths are unstaged again, so the index is as it was before.
+     * When the commit fails, the paths are unstaged again, so the index is as it was before. A path that is neither in
+     * the work tree nor tracked (an untracked file deleted since) has nothing to commit and is skipped.
      */
-    public Optional<String> commit(List<String> paths, String message) {
+    public Optional<String> commit(List<String> given, String message) {
+        List<String> paths = given.stream()
+                .filter(p -> Files.exists(root.resolve(p)) || isTracked(p))
+                .toList();
+        if (paths.isEmpty()) {
+            return Optional.empty();
+        }
         List<String> add = ProcessRunner.cmd("git", "add", "--");
         add.addAll(paths);
         ProcessRunner.Result added = ProcessRunner.run(root, TIMEOUT, ENV, add);

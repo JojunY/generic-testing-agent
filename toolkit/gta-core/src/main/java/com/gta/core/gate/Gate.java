@@ -130,6 +130,13 @@ public final class Gate {
                                         + ": the locked scenarios it changes are checked once it is approved;"
                                         + " the unchanged ones still are"));
             }
+            // what this PR's spec diff changed is read from the base's spec: its shard may lag behind it (a spec
+            // approved on the base before its tests were written again)
+            Spec baseSpec = changedSpecFlows.contains(flowId)
+                    ? git.show(baseRef, paths.rel(paths.spec(flowId)))
+                            .map(SpecParser::parseText)
+                            .orElse(null)
+                    : spec;
             for (Map.Entry<String, OracleShard.Entry> e : shard.getValue().entrySet()) {
                 String itemId = e.getKey();
                 if (itemId.contains("#foundation")) {
@@ -138,16 +145,19 @@ public final class Gate {
                 r.checkedScenarios++;
                 String scenarioId = itemId.substring(0, itemId.indexOf('#'));
                 Optional<Spec.Scenario> scenario = spec == null ? Optional.empty() : spec.scenario(scenarioId);
-                boolean changedInPr =
-                        scenario.isEmpty() || !scenario.get().revision().equals(e.getValue().scenarioRevision);
+                Optional<Spec.Scenario> onBase = baseSpec == null ? Optional.empty() : baseSpec.scenario(scenarioId);
+                boolean changedInPr = scenario.isEmpty()
+                        || onBase.isEmpty()
+                        || !scenario.get().revision().equals(onBase.get().revision());
                 TestOutcome tc = byScenario.get(scenarioId);
-                if (!changedInPr && (tc == null || !tc.passed())) {
+                boolean missing = tc == null || "skipped".equals(tc.outcome); // a disabled test runs as skipped
+                if (!changedInPr && (missing || !tc.passed())) {
                     r.failures.add(new Condition(
-                            tc == null
+                            missing
                                     ? ErrorCode.GATE_SCENARIO_UNVERIFIED.name()
                                     : ErrorCode.GATE_SCENARIO_REGRESSED.name(),
                             scenarioId,
-                            tc == null
+                            missing
                                     ? "verified on base, now missing or disabled"
                                     : "verified on base, now failing: " + tc.message));
                 }
@@ -162,6 +172,10 @@ public final class Gate {
                     // now
                     OracleShard.Entry base = e.getValue();
                     // the relock record locks the tokens it names, which may be more than the base's
+                    // the lagging lock is taken again for the spec as approved: a spec change, made on the base
+                    boolean retested = cur != null
+                            && !Objects.equals(cur.scenarioRevision, base.scenarioRevision)
+                            && scenario.get().revision().equals(cur.scenarioRevision);
                     boolean relocked = cur != null
                             && cur.relockedBy != null
                             && OracleLock.fingerprint(
@@ -170,7 +184,7 @@ public final class Gate {
                             && !(Objects.equals(cur.relockedBy, base.relockedBy)
                                     && Objects.equals(cur.reason, base.reason)
                                     && Objects.equals(cur.relockedAt, base.relockedAt));
-                    if (!fp.equals(e.getValue().fingerprint) && !relocked) {
+                    if (!fp.equals(e.getValue().fingerprint) && !relocked && !retested) {
                         r.failures.add(new Condition(
                                 ErrorCode.GATE_ORACLE_CHANGED_WITHOUT_SPEC.name(),
                                 scenarioId,
@@ -401,15 +415,18 @@ public final class Gate {
         try {
             List<Waiver> waivers = Json.MAPPER.readValue(json.get(), new TypeReference<List<Waiver>>() {});
             LocalDate today = LocalDate.now();
+            List<Condition> waived = new ArrayList<>();
             for (Condition c : r.failures) {
                 for (Waiver w : waivers) {
                     boolean valid =
                             w.expires != null && !LocalDate.parse(w.expires).isBefore(today);
                     if (valid && w.code.equals(c.code) && ("*".equals(w.target) || w.target.equals(c.target))) {
-                        c.waived = true;
+                        waived.add(c);
                     }
                 }
             }
+            // only a file read to the end waives anything: a bad entry further down must not leave half of it applied
+            waived.forEach(c -> c.waived = true);
         } catch (IOException | RuntimeException e) {
             r.concerns.add(new Condition(
                     ErrorCode.GATE_WAIVERS_UNREADABLE.name(), paths.rel(paths.waivers()), e.getMessage()));

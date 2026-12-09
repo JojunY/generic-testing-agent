@@ -210,6 +210,8 @@ final class SessionEnd {
                 s.reason = "can-fail: " + result.detail()
                         + "; assert what the code under test does, not a value the test computes itself";
                 s.baseline = new ChangeChecker(paths).capture(); // the item is committed: its scope starts now
+                s.attempts = 0;
+                s.checks = 0; // reopening a passed item is a new task with its own budget
                 st.move(s, ItemStatus.REPAIRING);
             }
         }
@@ -243,6 +245,8 @@ final class SessionEnd {
                                         + " / random order");
                         s.verdict = "flaky";
                         s.baseline = new ChangeChecker(paths).capture(); // the item is committed: its scope starts now
+                        s.attempts = 0;
+                        s.checks = 0; // reopening a passed item is a new task with its own budget
                         st.move(s, ItemStatus.TRIAGING);
                     }
                     break;

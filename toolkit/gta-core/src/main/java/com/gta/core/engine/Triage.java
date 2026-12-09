@@ -109,6 +109,7 @@ final class Triage {
             msg = "defect confirmed; the test will be pinned with @KnownDefect";
         } else if ("defect".equals(p.type) && letter.equals("B")) {
             st.move(s, ItemStatus.CANCELLED);
+            s.specSentBack = true;
             WorkState.SpecWork sw = st.specWork.computeIfAbsent(item.flowId, k -> new WorkState.SpecWork());
             sw.needsRevision = true;
             sw.answersToApply = List.of("Human says the expectation of " + item.ref

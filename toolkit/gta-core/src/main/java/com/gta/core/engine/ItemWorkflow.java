@@ -106,12 +106,9 @@ final class ItemWorkflow {
             WorkState.ItemState s = st.items.get(item.id);
             switch (s.status) {
                 case AUTHORING, REPAIRING -> {
-                    WorkState.AuthorQuestion asked =
-                            s.questions.isEmpty() ? null : s.questions.get(s.questions.size() - 1);
-                    if (asked != null && asked.answer == null) {
-                        // the author's question was dropped by a switch of flow or mode: ask it again
-                        st.pending = ctx.prompts.authorQuestion(item, asked.question, asked.recommended);
-                        return Dispatch.of(answerNode(st.pending));
+                    Dispatch reasked = askOpenQuestion(st, s, item);
+                    if (reasked != null) {
+                        return reasked;
                     }
                     // every brief gets its own token: items adopted after a rebuild have none, and a re-issued
                     // brief must invalidate the previous one
@@ -162,10 +159,14 @@ final class ItemWorkflow {
                 }
                 continue;
             }
-            st.seq++;
-            s.token = BriefWriter.token(st.session.id, st.seq);
             s.baseline = new ChangeChecker(paths).capture();
             st.move(s, ItemStatus.AUTHORING);
+            Dispatch reasked = askOpenQuestion(st, s, item);
+            if (reasked != null) {
+                return reasked;
+            }
+            st.seq++;
+            s.token = BriefWriter.token(st.session.id, st.seq);
             Path brief = briefs.author(st.seq, s, item, spec, profile);
             return Dispatch.of(authorNode(item, s, brief));
         }
@@ -414,6 +415,19 @@ final class ItemWorkflow {
             store.save(st);
             return NodeResults.answerNode(st.pending);
         }
+    }
+
+    /**
+     * The author's question that a switch of flow or mode dropped before the person answered it (the switch may also
+     * have reset the item to pending): ask it again before any new brief, or the author never gets the answer.
+     */
+    private Dispatch askOpenQuestion(WorkState st, WorkState.ItemState s, PlanItem item) {
+        WorkState.AuthorQuestion asked = s.questions.isEmpty() ? null : s.questions.get(s.questions.size() - 1);
+        if (asked == null || asked.answer != null) {
+            return null;
+        }
+        st.pending = ctx.prompts.authorQuestion(item, asked.question, asked.recommended);
+        return Dispatch.of(answerNode(st.pending));
     }
 
     /** The person's reply to a test author's question: a plain OK takes the recommendation, anything else is the answer. */
@@ -705,7 +719,9 @@ final class ItemWorkflow {
             }
         }
         s.lastError = lastError(s, code, message);
-        s.lastError.defectFingerprint = FailureClassifier.knownDefectFingerprint(first.failureType, first.message);
+        if (!"known-defect".equals(s.intentOverride)) { // a pin attempt keeps the failure the person confirmed
+            s.lastError.defectFingerprint = FailureClassifier.knownDefectFingerprint(first.failureType, first.message);
+        }
         s.verdict = consistent < 2 ? "flaky" : null;
         if ("catching".equals(item.intent) && consistent == 2) {
             // rule before the assessor (plan §6): did the change make it fail? the base run decides

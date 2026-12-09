@@ -254,6 +254,20 @@ class SpecWorkflowTest {
     }
 
     @Test
+    void shouldReportTheDowngradeAlsoWhenTheSpecHasOtherLintIssues() throws Exception {
+        GtaException e = submitFails(scripted()
+                .replace("SHALL store it", "stores it")
+                .replace(
+                        "id=order.create/s01 source=observed",
+                        "id=order.create/s01 source=documented doc=README.md#orders quote=\"orders are free\""));
+
+        assertEquals(ErrorCode.POLICY_SPEC_INVALID, e.code());
+        assertTrue(
+                e.details().toString().contains("s01 downgraded to observed"),
+                "the resubmitted spec no longer shows it: " + e.details());
+    }
+
+    @Test
     void shouldNoteScenariosWithoutAPriorityAndStillAcceptTheSpec() throws Exception {
         Files.writeString(paths.spec(FLOW), scripted());
 

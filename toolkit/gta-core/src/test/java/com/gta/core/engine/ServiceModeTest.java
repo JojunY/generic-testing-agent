@@ -70,6 +70,20 @@ class ServiceModeTest {
     }
 
     @Test
+    void shouldParkASharedSeedDecisionForTheFlowThatAskedIt() {
+        // the seed item was planned by order.create; order.cancel, active now, asks about it too
+        WorkState st = new WorkState();
+        st.mode = ServiceMode.MODE;
+        st.activeFlow = "order.cancel";
+        st.pending = pending("order.create");
+        st.queue.add("order.get");
+
+        assertTrue(ServiceMode.park(st));
+
+        assertEquals(List.of("order.cancel"), ServiceMode.waitingFlows(st), "order.cancel resumes when it is settled");
+    }
+
+    @Test
     void shouldAskTheOldestParkedDecisionFirst() {
         WorkState st = new WorkState();
         st.mode = ServiceMode.MODE;

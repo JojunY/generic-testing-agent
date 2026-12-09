@@ -113,6 +113,25 @@ class AssertionScannerTest {
                 AssertionScanner.missingThenLiterals(List.of("5", "500", "orders"), o.tokens()),
                 "a wait bound or a timeout is not an asserted value: " + o.tokens());
         assertEquals(o.assertionStatements(), longer.assertionStatements(), "a longer wait is a normal repair");
+        assertEquals(o.watchedHash(), longer.watchedHash(), "a longer wait does not bend the inputs");
+    }
+
+    @Test
+    void shouldCountAnExpectedExceptionTypeAsAnAssertedValue() throws Exception {
+        AssertionScanner.ScenarioOracle o = scan("""
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldRefuseAnUnknownOrder() {
+                        assertThatThrownBy(() -> service.get(1)).isInstanceOf(OrderNotFoundException.class);
+                    }
+                }
+                """);
+
+        assertEquals(
+                List.of(),
+                AssertionScanner.missingThenLiterals(List.of("OrderNotFoundException"), o.tokens()),
+                "a THEN of `OrderNotFoundException` is asserted by its class literal: " + o.tokens());
     }
 
     @Test
@@ -568,5 +587,32 @@ class AssertionScannerTest {
         Files.writeString(dir.resolve("resources/fixtures/orders.sql"), "insert into orders values (2);");
 
         assertFalse(before.equals(scanSource(body).watchedHash()), "the usual Spring form of @Sql is an input too");
+    }
+
+    @Test
+    void shouldLockANumberWrittenWithDigitSeparators() throws Exception {
+        String source = TEST.replace(
+                        "assertThat(total).isEqualTo(\"99.99\");",
+                        "assertThat(balance()).isEqualTo(1_000_000L);\n            assertThat(limit()).isEqualTo(LIMIT);")
+                .replace(
+                        "static final String CREATED",
+                        "static final long LIMIT = 50_000L;\n    static final String CREATED");
+        AssertionScanner.ScenarioOracle o = AssertionScanner.scan(write(source), "order.create/s02", null);
+        List<String> then = List.of("1000000", "50000");
+
+        assertEquals(List.of(), AssertionScanner.missingThenLiterals(then, o.tokens()));
+        assertEquals(
+                List.of("assertThat(balance()).isEqualTo(1_000_000L)"),
+                OracleLock.lockedStatements(o.assertionStatements(), List.of("1000000")),
+                "1_000_000L asserts the value 1000000, so its assertion is locked");
+    }
+
+    @Test
+    void shouldReadADecimalWithTrailingZerosAsTheSameValue() {
+        assertTrue(AssertionScanner.holds("12.50", "12.5"));
+        assertTrue(AssertionScanner.holds("12.500", "12.5"));
+        assertFalse(AssertionScanner.holds("12.51", "12.5"));
+        assertFalse(AssertionScanner.holds("12.505", "12.5"));
+        assertFalse(AssertionScanner.holds("112.5", "12.5"));
     }
 }

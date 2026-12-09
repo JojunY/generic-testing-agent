@@ -103,6 +103,22 @@ class GradleRunnerTest {
     }
 
     @Test
+    void shouldPassEachClassOfAListAsItsOwnTestFilter() throws Exception {
+        script("exit 0\n");
+
+        new GradleRunner(paths, config)
+                .run(
+                        "r3",
+                        null,
+                        new TestRunner.Options("com.a.OrderIT,com.b.PaymentIT", null, false, false),
+                        Set.of(),
+                        Set.of());
+
+        String args = Files.readString(root.resolve("args.txt")).strip();
+        assertTrue(args.endsWith("test --tests com.a.OrderIT --tests com.b.PaymentIT"), args);
+    }
+
+    @Test
     void shouldReportACompileErrorWithItsLocation() throws Exception {
         script("""
                 echo "/work/src/test/java/com/acme/QuoteIT.java:12: error: cannot find symbol"

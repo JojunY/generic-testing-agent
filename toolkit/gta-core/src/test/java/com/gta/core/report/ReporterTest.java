@@ -112,6 +112,20 @@ class ReporterTest {
     }
 
     @Test
+    void shouldLeaveOutASpecWithoutAValidFlowIdInsteadOfFailing() {
+        // the spec fails lint and stays on disk; the session report must still be written
+        AtomicFiles.write(paths.specs().resolve("order/broken.spec.md"), "# no header\n");
+        AtomicFiles.write(
+                paths.specs().resolve("order/nodot.spec.md"),
+                SpecTestData.CREATE_ORDER.replace("flowId=order.create", "flowId=order"));
+
+        String md = new Reporter(paths).markdown(new WorkState(), List.of(), null, true);
+
+        assertTrue(md.contains("| order.create | Create an order |"), md);
+        assertFalse(md.contains("| order |"), md);
+    }
+
+    @Test
     void shouldRenderThePrCommentWithoutAGate() {
         String md = new Reporter(paths).markdown(new WorkState(), List.of(), null, true);
 

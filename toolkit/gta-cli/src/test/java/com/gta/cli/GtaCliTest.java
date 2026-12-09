@@ -1,6 +1,7 @@
 package com.gta.cli;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.gta.core.error.ErrorCode;
@@ -175,11 +176,73 @@ class GtaCliTest {
                 "--target",
                 "*",
                 "--reason",
-                "r",
+                "flaky in CI, see ticket",
                 "--expires",
                 java.time.LocalDate.now().plusDays(1).toString());
 
         assertEquals(20, noFile.exit(), noFile.out());
         assertEquals(21, badWaivers.exit(), badWaivers.out());
+    }
+
+    @Test
+    void shouldRefuseAWaiverTheGateCouldNeverApply() throws Exception {
+        gitRepo();
+        String tomorrow = java.time.LocalDate.now().plusDays(1).toString();
+        String reason = "flaky in CI, see ticket";
+
+        Run unknownCode = gtaw(
+                "--root",
+                root.toString(),
+                "gate",
+                "waive",
+                "GATE_SCENARIO_REGRESED",
+                "--target",
+                "*",
+                "--reason",
+                reason,
+                "--expires",
+                tomorrow);
+        Run concern = gtaw(
+                "--root",
+                root.toString(),
+                "gate",
+                "waive",
+                "GATE_RELOCKED",
+                "--target",
+                "*",
+                "--reason",
+                reason,
+                "--expires",
+                tomorrow);
+        Run expired = gtaw(
+                "--root",
+                root.toString(),
+                "gate",
+                "waive",
+                "GATE_SCENARIO_REGRESSED",
+                "--target",
+                "*",
+                "--reason",
+                reason,
+                "--expires",
+                java.time.LocalDate.now().minusDays(1).toString());
+        Run shortReason = gtaw(
+                "--root",
+                root.toString(),
+                "gate",
+                "waive",
+                "GATE_SCENARIO_REGRESSED",
+                "--target",
+                "*",
+                "--reason",
+                "r",
+                "--expires",
+                tomorrow);
+
+        assertEquals(20, unknownCode.exit(), "the gate matches codes exactly: " + unknownCode.out());
+        assertEquals(20, concern.exit(), "a concern never fails the gate: " + concern.out());
+        assertEquals(20, expired.exit(), "the gate ignores an expired waiver: " + expired.out());
+        assertEquals(20, shortReason.exit(), "the schema asks for a 10-character reason: " + shortReason.out());
+        assertFalse(Files.exists(root.resolve(".gta/waivers.json")), "nothing is written");
     }
 }

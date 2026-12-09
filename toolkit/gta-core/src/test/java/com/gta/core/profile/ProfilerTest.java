@@ -363,7 +363,7 @@ class ProfilerTest {
         Files.writeString(migrations.resolve("V2__---.sql"), "create table a (id int);");
         Files.writeString(migrations.resolve("V3__+++.sql"), "create index i on a (id);");
 
-        List<String> ids = Profiler.migrations(root.resolve("src/main/resources")).stream()
+        List<String> ids = Profiler.migrations(root.resolve("src/main/resources"), new java.util.HashSet<>()).stream()
                 .map(e -> e.flowId)
                 .toList();
 
@@ -671,6 +671,46 @@ class ProfilerTest {
         assertEquals("integration", flows.get("fee-accrual.recall-notice").capability);
         assertTrue(flows.keySet().stream().noneMatch(f -> f.endsWith(".accruals")), "channels are not flows");
         assertTrue(p.capabilities.contains("integration"));
+    }
+
+    @Test
+    void shouldKeepAHolderFlowOutOfTheReservedFoundationDomain() throws Exception {
+        dependency("spring-boot-starter-integration");
+        source("com/acme/order/integration/FoundationIntegrationConfig.java", """
+                package com.acme.order.integration;
+                @Configuration
+                public class FoundationIntegrationConfig {
+                    @Bean
+                    public IntegrationFlow feeFlow() { return null; }
+                }
+                """);
+
+        Map<String, ServiceProfile.EntryPoint> flows =
+                byFlowId(Profiler.profile(root, CapabilityRegistry.loadBundled(), "auto"));
+
+        assertTrue(flows.containsKey("foundation-integration.fee"), "the class's own domain: " + flows.keySet());
+        assertTrue(flows.keySet().stream().noneMatch(f -> f.startsWith("foundation.")), "foundation is reserved");
+    }
+
+    @Test
+    void shouldTellAMigrationFlowApartFromACodeFlowOfTheSameName() throws Exception {
+        source("com/acme/order/api/DbController.java", """
+                package com.acme.order.api;
+                @RestController
+                public class DbController {
+                    @PostMapping("/db/index")
+                    public void addIndex() {}
+                }
+                """);
+        Path migrations = root.resolve("src/main/resources/db/migration");
+        Files.createDirectories(migrations);
+        Files.writeString(migrations.resolve("V3__add_index.sql"), "create index i on a (id);");
+
+        ServiceProfile p = Profiler.profile(root, CapabilityRegistry.loadBundled(), "auto");
+        List<String> ids = p.entrypoints.stream().map(e -> e.flowId).toList();
+
+        assertEquals(ids.size(), new java.util.HashSet<>(ids).size(), "every flow has its own id: " + ids);
+        assertTrue(ids.containsAll(List.of("db.add-index", "db.add-index-2")), ids.toString());
     }
 
     @Test
