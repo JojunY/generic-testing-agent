@@ -670,7 +670,10 @@ public final class Engine {
         if (ref.isPresent()) {
             Ref r = ref.get();
             String simple = r.simpleName();
-            if (t.endsWith(r.sourcePath()) || t.endsWith(simple + ".java") || t.equals(simple)) {
+            if (t.endsWith(r.sourcePath())
+                    || t.equals(simple + ".java")
+                    || t.endsWith("/" + simple + ".java")
+                    || t.equals(simple)) {
                 return true;
             }
             if (r.member() != null && (t.equals(simple + "#" + r.member()) || t.equals(r.member()))) {
@@ -681,8 +684,10 @@ public final class Engine {
             }
         }
         if (e.path != null) {
-            if (t.equals(e.path) || (e.httpMethod != null && t.equalsIgnoreCase(e.httpMethod + " " + e.path))) {
-                return true;
+            for (String path : e.path.split(" \\| ")) { // a handler mapped to several paths
+                if (t.equals(path) || (e.httpMethod != null && t.equalsIgnoreCase(e.httpMethod + " " + path))) {
+                    return true;
+                }
             }
         }
         return e.trigger != null && e.trigger.contains("\"" + t + "\""); // a topic, queue or cron

@@ -101,6 +101,9 @@ final class Triage {
             st.move(s, ItemStatus.PENDING);
             s.attempts = 0;
             s.checks = 0; // pinning is a new task with its own budget; lastError keeps the fingerprint to pin
+            if (s.lastError != null) {
+                s.lastError.repeats = 0; // the unpinned failure again is no repeat of a repair
+            }
             ctx.escalations.writeEscalation(
                     item,
                     s,

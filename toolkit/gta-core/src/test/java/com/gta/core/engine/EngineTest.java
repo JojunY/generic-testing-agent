@@ -1266,6 +1266,28 @@ class EngineTest {
     }
 
     @Test
+    void shouldTriageAFailedPinAttemptOfAConfirmedDefectInsteadOfAskingAgain() {
+        PlanItem reproducing = store.planItem(ITEM);
+        reproducing.intent = "reproducing";
+        store.savePlan(List.of(reproducing));
+        WorkState st = state(ItemStatus.AUTHORING);
+        st.items.get(ITEM).intentOverride = "known-defect"; // the person answered "yes, it's a defect"
+        store.save(st);
+        RunResult failed = outcome("failed");
+        TestOutcome c = failed.cases.get(0);
+        c.code = ErrorCode.TEST_ASSERTION_FAILED.name(); // the author forgot @KnownDefect
+        c.failureType = "java.lang.AssertionError";
+        c.message = "expected 1 order but was 2";
+        c.stack =
+                "java.lang.AssertionError: expected 1 order but was 2\n\tat com.acme.OrderCreateIT.shouldCreate(OrderCreateIT.java:10)";
+        runner.then(failed);
+
+        Map<String, Object> out = engine().submitItem(ITEM, TOKEN);
+
+        assertEquals(ItemStatus.TRIAGING, item().status, "the reviewer sends the pin back to the author: " + out);
+    }
+
+    @Test
     void shouldKeepTheAutoCorrectedSpecThroughTheNextSubmit() throws Exception {
         Path dir = Files.createTempDirectory(root, "autocorrect");
         GtaPaths p = OrderServiceTestData.create(dir);
@@ -1369,6 +1391,34 @@ class EngineTest {
                     "inventory.on-position-update",
                     resolve("src\\main\\java\\com\\acme\\lending\\messaging\\InventoryListener.java"),
                     "a Windows path to the source file");
+        }
+
+        @Test
+        void shouldMatchAFileOnlyByItsWholeName() {
+            flow(
+                    "borrow.bulk-book",
+                    3,
+                    "method:com.acme.lending.api.BulkBorrowController#bulkBook",
+                    "POST",
+                    "/api/bulk",
+                    null);
+
+            assertEquals("borrow.bulk-book", resolve("BulkBorrowController.java"), "not BorrowController.java too");
+            assertEquals("borrow.bulk-book", resolve("src/main/java/com/acme/lending/api/BulkBorrowController.java"));
+        }
+
+        @Test
+        void shouldMatchEachPathOfAHandlerMappedToSeveralPaths() {
+            flow(
+                    "borrow.list",
+                    3,
+                    "method:com.acme.lending.api.BorrowController#list",
+                    "GET",
+                    "/api/borrows | /api/v2/borrows",
+                    null);
+
+            assertEquals("borrow.list", resolve("GET /api/v2/borrows"));
+            assertEquals("borrow.list", resolve("/api/v2/borrows"));
         }
 
         @Test

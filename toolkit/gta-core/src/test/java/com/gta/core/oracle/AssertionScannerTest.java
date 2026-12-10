@@ -615,4 +615,78 @@ class AssertionScannerTest {
         assertFalse(AssertionScanner.holds("12.505", "12.5"));
         assertFalse(AssertionScanner.holds("112.5", "12.5"));
     }
+
+    @Test
+    void shouldLockAndCountTheExpectedValuesOfAParameterizedTestsRows() throws Exception {
+        String source = """
+                class JobIT {
+                    @ParameterizedTest
+                    @Tag("scenario:order.create/s01")
+                    @CsvSource({"2026-03-28T23:00:00Z, 2026-03-29T00:30:00Z", "a, 'B'"})
+                    void shouldFire(Instant now, Instant expected) { assertThat(next(now)).isEqualTo(expected); }
+                    @ParameterizedTest
+                    @Tag("scenario:order.create/s01")
+                    @ValueSource(ints = {7})
+                    void shouldCount(int n) { assertThat(count(n)).isPositive(); }
+                }
+                """;
+        AssertionScanner.ScenarioOracle oracle = scan(source);
+
+        assertTrue(
+                oracle.tokens().containsAll(Set.of("2026-03-29T00:30:00Z", "B", "7")),
+                oracle.tokens().toString());
+        assertNotEquals(
+                oracle.assertionStatements(),
+                scan(source.replace("00:30:00Z", "01:30:00Z")).assertionStatements(),
+                "a changed expected cell is an oracle change");
+    }
+
+    @Test
+    void shouldWatchTheProviderOfAMethodSource() throws Exception {
+        String source = """
+                class JobIT {
+                    static Stream<Arguments> cases() { return Stream.of(arguments(1, 2)); }
+                    @ParameterizedTest
+                    @Tag("scenario:order.create/s01")
+                    @MethodSource("cases")
+                    void shouldFire(int a, int b) { assertThat(a).isLessThan(b); }
+                }
+                """;
+
+        assertNotEquals(
+                scan(source).watchedHash(),
+                scan(source.replace("arguments(1, 2)", "arguments(1, 3)")).watchedHash());
+    }
+
+    @Test
+    void shouldCountAMockitoCallCountAsAnExpectedValue() throws Exception {
+        AssertionScanner.ScenarioOracle oracle = scan("""
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldSend() {
+                        verify(producer, atLeast(2)).send("orders", payload);
+                        await().atMost(5, SECONDS).until(done::get);
+                    }
+                }
+                """);
+
+        assertTrue(oracle.tokens().contains("2"), oracle.tokens().toString());
+        assertFalse(oracle.tokens().contains("5"), "Awaitility's atMost(5, SECONDS) is still a wait bound");
+    }
+
+    @Test
+    void shouldReadACharLiteralAsTheValueItAsserts() throws Exception {
+        AssertionScanner.ScenarioOracle oracle = scan("""
+                class OrderIT {
+                    static final char PASS = 'P';
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldGrade() { assertThat(grade).isEqualTo('A'); assertThat(mark).isEqualTo(PASS); }
+                }
+                """);
+
+        assertTrue(
+                oracle.tokens().containsAll(Set.of("A", "P")), oracle.tokens().toString());
+    }
 }

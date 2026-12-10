@@ -155,6 +155,10 @@ public final class AssertionScanner {
     static boolean isDuration(Expression e) {
         return e.getParentNode().orElse(null) instanceof MethodCallExpr call
                 && DURATION_CALLS.contains(call.getNameAsString())
+                // Mockito's atLeast(2)/atMost(2) is a call count, not Awaitility's atMost(5, SECONDS)
+                && !(call.getArguments().size() == 1
+                        && (call.getNameAsString().equals("atLeast")
+                                || call.getNameAsString().equals("atMost")))
                 && call.getArguments().stream().anyMatch(a -> a == e);
     }
 
@@ -247,6 +251,26 @@ public final class AssertionScanner {
                 continue;
             }
             methods++;
+            for (AnnotationExpr a : m.getAnnotations()) {
+                String n = a.getNameAsString();
+                if (n.equals("CsvSource") || n.equals("ValueSource")) {
+                    // the rows of a parameterized test hold its expected values: locked, and THEN values
+                    statements.add(normalize(a));
+                    collectTokens(a, constants, tokens);
+                    a.findAll(StringLiteralExpr.class).forEach(row -> {
+                        for (String cell : row.asString().split(",")) {
+                            tokens.add(cell.strip().replaceAll("^'(.*)'$", "$1"));
+                        }
+                    });
+                } else if (n.equals("MethodSource")) {
+                    // the provider's arguments are inputs: watched like a helper; no name means the test's own
+                    List<StringLiteralExpr> names = a.findAll(StringLiteralExpr.class);
+                    if (names.isEmpty()) {
+                        called.add(m.getNameAsString());
+                    }
+                    names.forEach(x -> called.add(x.getValue()));
+                }
+            }
             m.findAll(MethodCallExpr.class).stream()
                     .filter(c -> c.getScope().isEmpty() || c.getScope().get().isThisExpr())
                     .forEach(c -> called.add(c.getNameAsString()));
@@ -468,7 +492,7 @@ public final class AssertionScanner {
         return afterThen(call);
     }
 
-    static void collectTokens(Statement stmt, Map<String, String> constants, Set<String> tokens) {
+    static void collectTokens(Node stmt, Map<String, String> constants, Set<String> tokens) {
         for (LiteralExpr lit : stmt.findAll(LiteralExpr.class)) {
             if (inStimulus(lit) || isDuration(lit)) {
                 continue;
@@ -479,6 +503,8 @@ public final class AssertionScanner {
                 tokens.add(t.getValue());
             } else if (lit.isBooleanLiteralExpr()) {
                 tokens.add(String.valueOf(lit.asBooleanLiteralExpr().getValue())); // e.g. isEqualTo(true)
+            } else if (lit.isCharLiteralExpr()) {
+                tokens.add(String.valueOf(lit.asCharLiteralExpr().asChar())); // 'A' asserts A
             } else if (!lit.isNullLiteralExpr()) {
                 String number = number(lit.toString());
                 // -1 is a unary minus on 1: the expected value is -1, and isEqualTo(-1) must not satisfy a THEN of 1
@@ -583,11 +609,14 @@ public final class AssertionScanner {
                                 v.getNameAsString(),
                                 init.isStringLiteralExpr()
                                         ? init.asStringLiteralExpr().asString()
-                                        : init.isIntegerLiteralExpr()
-                                                        || init.isLongLiteralExpr()
-                                                        || init.isDoubleLiteralExpr()
-                                                ? number(init.toString())
-                                                : init.toString()));
+                                        : init.isCharLiteralExpr()
+                                                ? String.valueOf(
+                                                        init.asCharLiteralExpr().asChar())
+                                                : init.isIntegerLiteralExpr()
+                                                                || init.isLongLiteralExpr()
+                                                                || init.isDoubleLiteralExpr()
+                                                        ? number(init.toString())
+                                                        : init.toString()));
             }
         }
         return out;

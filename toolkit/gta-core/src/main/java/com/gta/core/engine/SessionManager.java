@@ -83,6 +83,9 @@ final class SessionManager {
                         st.move(s, ItemStatus.VERIFYING);
                         s.baseline = review.capture();
                         s.reviewBaseline = null;
+                        if (s.lastError != null) {
+                            s.lastError.repeats = 0; // a re-run without a repair is no repeat (plan §5.4)
+                        }
                         recovered.put(s.id, "the files changed since its review round: its test runs again first");
                     }
                 }
@@ -144,6 +147,9 @@ final class SessionManager {
                 st.move(s, ItemStatus.VERIFYING);
                 s.baseline = cc.capture();
                 s.reviewBaseline = null;
+                if (s.lastError != null) {
+                    s.lastError.repeats = 0; // a re-run without a repair is no repeat (plan §5.4)
+                }
                 recovered.put(s.id, "left for another flow: its test runs again first");
             }
         }

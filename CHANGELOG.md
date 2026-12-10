@@ -33,6 +33,9 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- Oracle: the rows of `@CsvSource`/`@ValueSource` hold a parameterized test's expected values (THEN check and lock); a `@MethodSource` provider is a watched input; Mockito's `atLeast(2)`/`atMost(2)` is an expected count, not a wait bound; a `char` literal asserts its character (`'A'` is `A`).
+- Items: a failed pin attempt of a confirmed reproducing defect goes to triage instead of asking the person again; a test run again after an interrupted review round, or the first pin attempt, is not "the same failure twice in a row".
+- `--target`: a file name matches only that file (`BulkBorrowController.java` is not `BorrowController.java`), and each path of a handler mapped to several paths names its flow.
 - Oracle and expected values: numbers with digit separators (`1_000_000L`, constants too) and decimals with trailing zeros (`12.50` for `12.5`) count as the value; an expected exception type (`isInstanceOf`, `assertThrows`) counts as an asserted THEN value; a longer wait or timeout is no longer read as an input bent after a failure.
 - Gate: a scenario approved on the base before its lock was taken again is still checked, and taking that lock again is no oracle change without a spec change; a disabled locked test fails as `GATE_SCENARIO_UNVERIFIED`; a waiver file with a bad entry waives nothing; `gate waive` refuses waivers the gate could never apply.
 - Items: a failed pin attempt keeps the confirmed defect fingerprint; an author's open question survives a switch of flow; a passed item that verify reopens gets a fresh attempt and check budget; an item cancelled because a person said the spec is wrong is planned again once the spec is re-approved.

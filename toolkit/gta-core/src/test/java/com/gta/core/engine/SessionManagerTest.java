@@ -132,4 +132,27 @@ class SessionManagerTest {
         assertEquals(com.gta.core.state.ItemStatus.VERIFYING, review.status, "the test runs again on today's tree");
         assertNull(review.reviewBaseline);
     }
+
+    @Test
+    void shouldNotCountTheRerunOfAnInterruptedTriageAsARepeatedFailure() throws Exception {
+        OrderServiceTestData.create(root);
+        WorkState st = session(Instant.now().toString());
+        WorkState.ItemState triage = new WorkState.ItemState();
+        triage.id = "order.create/s01#component-01";
+        triage.status = com.gta.core.state.ItemStatus.TRIAGING;
+        triage.reviewBaseline = new com.gta.core.change.ChangeChecker(new EngineContext(root).paths).capture();
+        triage.lastError = ItemWorkflow.lastError(
+                triage, com.gta.core.error.ErrorCode.TEST_ASSERTION_FAILED, "expected 201 but was 500");
+        st.items.put(triage.id, triage);
+
+        new EngineContext(root).sessions.leaveFlow(st, new java.util.LinkedHashMap<>());
+
+        assertEquals(com.gta.core.state.ItemStatus.VERIFYING, triage.status);
+        assertEquals(
+                1,
+                ItemWorkflow.lastError(
+                                triage, com.gta.core.error.ErrorCode.TEST_ASSERTION_FAILED, "expected 201 but was 500")
+                        .repeats,
+                "the same failure on the re-run is no repeat of a repair (plan §5.4)");
+    }
 }
