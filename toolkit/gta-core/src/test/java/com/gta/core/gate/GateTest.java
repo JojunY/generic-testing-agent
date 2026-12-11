@@ -277,6 +277,22 @@ class GateTest {
     }
 
     @Test
+    void shouldReportAFailingTestOfAScenarioAsRegressedEvenWhenAnotherOfItsTestsIsDisabled() {
+        TestOutcome skipped = new TestOutcome();
+        skipped.className = TEST_CLASS;
+        skipped.outcome = "skipped";
+        skipped.tags = List.of("scenario:order.create/s01");
+        TestOutcome failed = new TestOutcome();
+        failed.className = TEST_CLASS;
+        failed.outcome = "failed";
+        failed.tags = List.of("scenario:order.create/s01");
+
+        Gate.Result r = new Gate(paths, new GtaConfig()).evaluate("main", List.of(skipped, failed), List.of());
+
+        assertTrue(failedWith(r, ErrorCode.GATE_SCENARIO_REGRESSED), r.failures.toString());
+    }
+
+    @Test
     void shouldRaiseAConcernWhenASpecWithLockedScenariosIsDeleted() throws Exception {
         Files.delete(paths.spec("order.create"));
 
@@ -387,6 +403,11 @@ class GateTest {
         s05.tags = List.of("gta", "scenario:order.create/s05");
         Gate.Result failing = new Gate(paths, new GtaConfig()).evaluate("main", List.of(s01, s05), List.of());
         assertTrue(failedWith(failing, ErrorCode.GATE_SCENARIO_REGRESSED), failing.failures.toString());
+
+        s05.outcome = "skipped";
+        Gate.Result disabled = new Gate(paths, new GtaConfig()).evaluate("main", List.of(s01, s05), List.of());
+        assertTrue(failedWith(disabled, ErrorCode.GATE_SCENARIO_UNVERIFIED), disabled.failures.toString());
+        assertFalse(failedWith(disabled, ErrorCode.GATE_SCENARIO_REGRESSED), "a disabled test did not fail");
 
         s05.outcome = "passed";
         Gate.Result passing = new Gate(paths, new GtaConfig()).evaluate("main", List.of(s01, s05), List.of());

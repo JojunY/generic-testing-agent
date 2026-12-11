@@ -33,6 +33,12 @@ All notable changes to gta. Versions follow SemVer; the version lives in the roo
 - The running example of the documentation, agents and skills is a securities-lending service (`borrow.book`) instead of an online shop (`order.create`).
 
 ### Fixed
+- Review round 12:
+  - Oracle: Mockito's `atMost(1)`/`atLeast(3)` call counts and a `Duration.ofMinutes(30)` asserted as a value are expected values, no longer read as wait bounds (only Awaitility's bounds and timeouts are); the cells of a `@CsvSource` row count as asserted values and the row is locked when it holds one, so the parameterized style the skills recommend can pass;
+  - gate ②: a new or changed scenario whose locked test is disabled fails as `GATE_SCENARIO_UNVERIFIED`, not as a regression with a `null` message; a scenario with a failing and a disabled test is reported as regressed;
+  - items: the test an item wrote before it was left mid-work (idle takeover, another flow) is committed with it even when the agent does not touch it again; a failed pin of a confirmed reported defect goes to triage instead of asking the person to confirm the defect again;
+  - `abort --flow` also drops another flow's copy of a decision about an item it removes (a domain's seed), which made every later `next` fail;
+  - `Git.commit` commits the staged deletion of a renamed file (`git mv`) instead of leaving the old file in HEAD.
 - Oracle and expected values: numbers with digit separators (`1_000_000L`, constants too) and decimals with trailing zeros (`12.50` for `12.5`) count as the value; an expected exception type (`isInstanceOf`, `assertThrows`) counts as an asserted THEN value; a longer wait or timeout is no longer read as an input bent after a failure.
 - Gate: a scenario approved on the base before its lock was taken again is still checked, and taking that lock again is no oracle change without a spec change; a disabled locked test fails as `GATE_SCENARIO_UNVERIFIED`; a waiver file with a bad entry waives nothing; `gate waive` refuses waivers the gate could never apply.
 - Items: a failed pin attempt keeps the confirmed defect fingerprint; an author's open question survives a switch of flow; a passed item that verify reopens gets a fresh attempt and check budget; an item cancelled because a person said the spec is wrong is planned again once the spec is re-approved.
