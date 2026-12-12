@@ -249,6 +249,19 @@ class TriageTest {
         assertEquals(0, s.attempts, "pinning is a new task with its own attempts");
         assertEquals(0, s.checks, "and its own checks");
         assertTrue(Files.exists(paths.escalations().resolve("order.create__s01__component-01.md")));
+    }
+
+    @Test
+    void shouldNotCountTheUnpinnedFailureOfAFirstPinAttemptAsARepeat() {
+        ctx.config.budgets.maxAttemptsPerItem = 5;
+        failedWith("expected 1 order but was 2");
+        decide("defect", "A");
+        failedWith("expected 1 order but was 2"); // the pin attempt still shows the confirmed failure
+        s.status = ItemStatus.TRIAGING;
+
+        ctx.triage.applyTriage(st, item("observed"), s, "test-defect", "@KnownDefect is missing");
+
+        assertEquals(ItemStatus.REPAIRING, s.status, "pinning starts fresh: the author gets a repair");
         assertEquals(null, st.pending);
     }
 

@@ -175,6 +175,19 @@ class GitTest {
     }
 
     @Test
+    void shouldCommitTheStagedDeletionOfARenamedFile() throws Exception {
+        commitFile("old.txt", "a\n");
+        run("mv", "old.txt", "new.txt");
+
+        Optional<String> sha = git.commit(List.of("new.txt", "old.txt"), "test: rename");
+
+        assertTrue(sha.isPresent());
+        assertFalse(git.inHead("old.txt"), "the rename source stayed in HEAD");
+        assertTrue(git.inHead("new.txt"));
+        assertEquals(java.util.Set.of(), git.dirtyPaths(), "the staged deletion was left behind");
+    }
+
+    @Test
     void shouldUnstageThePathsWhenTheCommitFails() throws Exception {
         commitFile("a.txt", "a\n");
         // signing that cannot work makes git commit fail after git add

@@ -727,7 +727,11 @@ final class ItemWorkflow {
             // rule before the assessor (plan §6): did the change make it fail? the base run decides
             s.onBase = ctx.runs.onBase(st.prBase, item, requirementRefs(item));
         }
-        if ("reproducing".equals(item.intent) && consistent == 2 && code == ErrorCode.TEST_ASSERTION_FAILED) {
+        // a pin attempt of the confirmed defect that still fails goes to triage: the person already answered
+        if ("reproducing".equals(item.intent)
+                && !"known-defect".equals(s.intentOverride)
+                && consistent == 2
+                && code == ErrorCode.TEST_ASSERTION_FAILED) {
             s.reason = "defect: reproducing test fails for the reported reason";
             Map<String, Object> out = needsHuman(st, item, s, s.reason);
             st.consecutiveFailures = 0; // the reported defect is confirmed: a finding, not an authoring failure

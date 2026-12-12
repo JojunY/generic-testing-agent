@@ -138,24 +138,31 @@ public final class AssertionScanner {
     }
 
     /** Calls whose arguments are a wait bound or a timeout: not expected values, and not locked (plan §5.3 item 3). */
-    private static final Set<String> DURATION_CALLS = Set.of(
-            "atMost",
-            "atLeast",
-            "during",
-            "pollDelay",
-            "pollInterval",
-            "timeout",
-            "ofNanos",
-            "ofMillis",
-            "ofSeconds",
-            "ofMinutes",
-            "ofHours");
+    private static final Set<String> WAIT_CALLS =
+            Set.of("during", "pollDelay", "pollInterval", "timeout", "assertTimeout", "assertTimeoutPreemptively");
 
-    /** A literal or a constant passed straight to a duration call, such as the 5 of {@code atMost(5, SECONDS)}. */
+    /** Awaitility's bounds; Mockito's {@code atMost(1)} and {@code atLeast(3)} are call counts, expected values. */
+    private static final Set<String> AWAIT_BOUNDS = Set.of("atMost", "atLeast");
+
+    /** A duration factory is a wait only when passed to a wait: {@code isEqualTo(Duration.ofMinutes(30))} asserts. */
+    private static final Set<String> DURATION_FACTORIES =
+            Set.of("ofNanos", "ofMillis", "ofSeconds", "ofMinutes", "ofHours");
+
+    /**
+     * A literal or a constant passed straight to a wait or timeout, such as the 5 of {@code atMost(5, SECONDS)} or of
+     * {@code atMost(Duration.ofSeconds(5))}.
+     */
     static boolean isDuration(Expression e) {
-        return e.getParentNode().orElse(null) instanceof MethodCallExpr call
-                && DURATION_CALLS.contains(call.getNameAsString())
-                && call.getArguments().stream().anyMatch(a -> a == e);
+        if (!(e.getParentNode().orElse(null) instanceof MethodCallExpr call)
+                || call.getArguments().stream().noneMatch(a -> a == e)) {
+            return false;
+        }
+        String name = call.getNameAsString();
+        return WAIT_CALLS.contains(name)
+                || (AWAIT_BOUNDS.contains(name)
+                        && (call.getArguments().size() == 2
+                                || (e instanceof MethodCallExpr f && DURATION_FACTORIES.contains(f.getNameAsString()))))
+                || (DURATION_FACTORIES.contains(name) && isDuration(call));
     }
 
     private static final Set<String> STIMULUS_CALLS = Set.of(
@@ -247,6 +254,23 @@ public final class AssertionScanner {
                 continue;
             }
             methods++;
+            for (AnnotationExpr a : m.getAnnotations()) {
+                String n = a.getNameAsString();
+                if (n.equals("CsvSource") || n.equals("ValueSource")) {
+                    // the rows of a parameterized test hold its expected values: locked, and THEN values
+                    statements.add(normalize(a));
+                    collectTokens(a, constants, tokens);
+                    a.findAll(StringLiteralExpr.class).forEach(x -> csvCells(x.asString(), tokens));
+                    a.findAll(TextBlockLiteralExpr.class).forEach(x -> csvCells(x.asString(), tokens));
+                } else if (n.equals("MethodSource")) {
+                    // the provider's arguments are inputs: watched like a helper; no name means the test's own
+                    List<StringLiteralExpr> names = a.findAll(StringLiteralExpr.class);
+                    if (names.isEmpty()) {
+                        called.add(m.getNameAsString());
+                    }
+                    names.forEach(x -> called.add(x.getValue()));
+                }
+            }
             m.findAll(MethodCallExpr.class).stream()
                     .filter(c -> c.getScope().isEmpty() || c.getScope().get().isThisExpr())
                     .forEach(c -> called.add(c.getNameAsString()));
@@ -296,6 +320,16 @@ public final class AssertionScanner {
                 .forEach(f -> f.findAll(StringLiteralExpr.class)
                         .forEach(x -> hashResource(x.getValue(), testResources, watched)));
         return new ScenarioOracle(methods, statements, tokens, Hashes.shortSha(watched.toString()));
+    }
+
+    /** The cells of {@code @CsvSource} rows, without the quotes of a quoted cell. */
+    static void csvCells(String rows, Set<String> tokens) {
+        for (String cell : rows.split("[,\n]")) {
+            String value = cell.strip().replaceAll("^'(.*)'$", "$1");
+            if (!value.isEmpty()) {
+                tokens.add(value);
+            }
+        }
     }
 
     static boolean isTest(MethodDeclaration m) {
@@ -468,7 +502,7 @@ public final class AssertionScanner {
         return afterThen(call);
     }
 
-    static void collectTokens(Statement stmt, Map<String, String> constants, Set<String> tokens) {
+    static void collectTokens(Node stmt, Map<String, String> constants, Set<String> tokens) {
         for (LiteralExpr lit : stmt.findAll(LiteralExpr.class)) {
             if (inStimulus(lit) || isDuration(lit)) {
                 continue;
@@ -479,6 +513,8 @@ public final class AssertionScanner {
                 tokens.add(t.getValue());
             } else if (lit.isBooleanLiteralExpr()) {
                 tokens.add(String.valueOf(lit.asBooleanLiteralExpr().getValue())); // e.g. isEqualTo(true)
+            } else if (lit.isCharLiteralExpr()) {
+                tokens.add(String.valueOf(lit.asCharLiteralExpr().asChar())); // 'A' asserts A
             } else if (!lit.isNullLiteralExpr()) {
                 String number = number(lit.toString());
                 // -1 is a unary minus on 1: the expected value is -1, and isEqualTo(-1) must not satisfy a THEN of 1
@@ -583,11 +619,14 @@ public final class AssertionScanner {
                                 v.getNameAsString(),
                                 init.isStringLiteralExpr()
                                         ? init.asStringLiteralExpr().asString()
-                                        : init.isIntegerLiteralExpr()
-                                                        || init.isLongLiteralExpr()
-                                                        || init.isDoubleLiteralExpr()
-                                                ? number(init.toString())
-                                                : init.toString()));
+                                        : init.isCharLiteralExpr()
+                                                ? String.valueOf(
+                                                        init.asCharLiteralExpr().asChar())
+                                                : init.isIntegerLiteralExpr()
+                                                                || init.isLongLiteralExpr()
+                                                                || init.isDoubleLiteralExpr()
+                                                        ? number(init.toString())
+                                                        : init.toString()));
             }
         }
         return out;

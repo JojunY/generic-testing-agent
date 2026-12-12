@@ -38,10 +38,13 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -519,14 +522,20 @@ public final class Engine {
                         null);
             }
             List<PlanItem> plan = store.loadPlan();
-            plan.stream().filter(i -> i.flowId.equals(flowId)).forEach(i -> st.items.remove(i.id));
+            Set<String> removed = new HashSet<>();
+            plan.stream().filter(i -> i.flowId.equals(flowId)).forEach(i -> {
+                st.items.remove(i.id);
+                removed.add(i.id);
+            });
             plan.removeIf(i -> i.flowId.equals(flowId));
             store.savePlan(plan);
             st.specWork.remove(flowId);
-            if (st.pending != null && flowId.equals(st.pending.flowId)) {
+            // another flow's copy of a decision about a removed item (a domain's seed) goes too
+            Predicate<WorkState.Pending> gone = p -> flowId.equals(p.flowId) || removed.contains(p.itemId);
+            if (st.pending != null && gone.test(st.pending)) {
                 st.pending = null;
             }
-            st.parked.removeIf(p -> flowId.equals(p.flowId));
+            st.parked.removeIf(gone);
             st.queue.remove(flowId);
             if (flowId.equals(st.activeFlow)) {
                 st.activeFlow = null;
@@ -670,7 +679,10 @@ public final class Engine {
         if (ref.isPresent()) {
             Ref r = ref.get();
             String simple = r.simpleName();
-            if (t.endsWith(r.sourcePath()) || t.endsWith(simple + ".java") || t.equals(simple)) {
+            if (t.endsWith(r.sourcePath())
+                    || t.equals(simple + ".java")
+                    || t.endsWith("/" + simple + ".java")
+                    || t.equals(simple)) {
                 return true;
             }
             if (r.member() != null && (t.equals(simple + "#" + r.member()) || t.equals(r.member()))) {
@@ -681,8 +693,10 @@ public final class Engine {
             }
         }
         if (e.path != null) {
-            if (t.equals(e.path) || (e.httpMethod != null && t.equalsIgnoreCase(e.httpMethod + " " + e.path))) {
-                return true;
+            for (String path : e.path.split(" \\| ")) { // a handler mapped to several paths
+                if (t.equals(path) || (e.httpMethod != null && t.equalsIgnoreCase(e.httpMethod + " " + path))) {
+                    return true;
+                }
             }
         }
         return e.trigger != null && e.trigger.contains("\"" + t + "\""); // a topic, queue or cron
