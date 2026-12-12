@@ -254,20 +254,25 @@ public final class Git {
     /**
      * Commits exactly the given paths (never {@code git add -A}). Returns the new HEAD, or empty when nothing changed.
      * When the commit fails, the paths are unstaged again, so the index is as it was before. A path that is neither in
-     * the work tree nor tracked (an untracked file deleted since) has nothing to commit and is skipped.
+     * the work tree nor tracked (an untracked file deleted since) has nothing to commit and is skipped; a file of HEAD
+     * whose deletion is already staged ({@code git mv}, {@code git rm}) is committed as deleted.
      */
     public Optional<String> commit(List<String> given, String message) {
-        List<String> paths = given.stream()
+        List<String> toAdd = given.stream()
                 .filter(p -> Files.exists(root.resolve(p)) || isTracked(p))
                 .toList();
+        List<String> paths =
+                given.stream().filter(p -> toAdd.contains(p) || inHead(p)).toList();
         if (paths.isEmpty()) {
             return Optional.empty();
         }
-        List<String> add = ProcessRunner.cmd("git", "add", "--");
-        add.addAll(paths);
-        ProcessRunner.Result added = ProcessRunner.run(root, TIMEOUT, ENV, add);
-        if (!added.ok()) {
-            throw failed("add", added);
+        if (!toAdd.isEmpty()) { // git add refuses a path that is in neither the index nor the work tree
+            List<String> add = ProcessRunner.cmd("git", "add", "--");
+            add.addAll(toAdd);
+            ProcessRunner.Result added = ProcessRunner.run(root, TIMEOUT, ENV, add);
+            if (!added.ok()) {
+                throw failed("add", added);
+            }
         }
         List<String> staged = ProcessRunner.cmd("git", "diff", "--cached", "--quiet", "--");
         staged.addAll(paths);

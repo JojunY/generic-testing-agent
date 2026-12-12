@@ -89,6 +89,57 @@ class AssertionScannerTest {
     }
 
     @Test
+    void shouldCountAndLockCallCountsAndExpectedDurations() throws Exception {
+        String src = """
+                class OrderIT {
+                    @Test
+                    @Tag("scenario:order.create/s01")
+                    void shouldCreate() {
+                        verify(mailer, atMost(1)).send(any());
+                        assertThat(props.getHoldTtl()).isEqualTo(Duration.ofMinutes(30));
+                    }
+                }
+                """;
+        AssertionScanner.ScenarioOracle o = scan(src);
+        AssertionScanner.ScenarioOracle weaker = scan(src.replace("atMost(1)", "atMost(5)"));
+
+        assertEquals(
+                List.of(),
+                AssertionScanner.missingThenLiterals(List.of("1", "30"), o.tokens()),
+                "a Mockito call count and an expected Duration are asserted values: " + o.tokens());
+        assertNotEquals(o.assertionStatements(), weaker.assertionStatements(), "a looser call count is locked");
+    }
+
+    @Test
+    void shouldCountAndLockTheExpectedValuesOfCsvSourceRows() throws Exception {
+        String src = """
+                class CronTest {
+                    @ParameterizedTest
+                    @Tag("scenario:order.create/s01")
+                    @CsvSource({
+                        "2026-03-28T23:00:00Z, 2026-03-29T00:30:00Z",
+                        "'2026-01-31T03:00:00Z', 1"
+                    })
+                    void shouldFireAtNextExpectedInstant(Instant now, Instant expected) {
+                        assertThat(next(now)).isEqualTo(expected);
+                    }
+                }
+                """;
+        AssertionScanner.ScenarioOracle o = scan(src);
+        AssertionScanner.ScenarioOracle bent = scan(src.replace("00:30:00Z", "01:30:00Z"));
+
+        assertEquals(
+                List.of(),
+                AssertionScanner.missingThenLiterals(List.of("2026-03-29T00:30:00Z", "1"), o.tokens()),
+                "each row is a case of the scenario: " + o.tokens());
+        List<String> then = List.of("2026-03-29T00:30:00Z");
+        assertNotEquals(
+                OracleLock.lockedStatements(o.assertionStatements(), then),
+                OracleLock.lockedStatements(bent.assertionStatements(), then),
+                "an edited expected column is an oracle change");
+    }
+
+    @Test
     void shouldNeitherCountNorLockWaitBoundsAndTimeouts() throws Exception {
         String src = """
                 class OrderIT {

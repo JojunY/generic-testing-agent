@@ -1033,6 +1033,29 @@ class EngineTest {
             assertTrue(Files.exists(cancel), "the other flow's spec is not s01's change to revert");
         }
 
+        @Test
+        void shouldCommitTheTestAnItemWroteBeforeItWasLeftMidWork() throws Exception {
+            approveAndSeed();
+            String s01 = FLOW + "/s01#component-01";
+            author("s01");
+            Path test = root.resolve(TEST);
+            Files.createDirectories(test.getParent());
+            Files.writeString(test, Files.readString(SCRIPTED.resolve("OrderControllerIT.head.java.txt")) + "}\n");
+            addMethod("s01.method.java.txt");
+            RuleRepair.normalizeTags(test, new StateStore(paths).planItem(s01)); // its tags as gtaw writes them
+
+            // the person turns to another flow before s01 is submitted, then comes back
+            loop().next("flow", "order.cancel", null, false);
+            Map<String, Object> back = loop().next("flow", FLOW, null, false);
+            assertEquals(s01, back.get("itemId"), back.toString());
+            Map<String, Object> out = loop().submitItem(s01, token(back));
+
+            assertTrue(String.valueOf(out.get("result")).startsWith("passed"), out.toString());
+            reviewAccept("s01");
+            assertEquals(
+                    "", git("status", "--porcelain", "--", TEST).output().strip(), "the test was left uncommitted");
+        }
+
         /** Approves the order flow's spec and passes the domain's seed item. */
         private void approveAndSeed() throws Exception {
             // analyze: spec R1 with one high-impact question
@@ -1285,6 +1308,26 @@ class EngineTest {
         Map<String, Object> out = engine().submitItem(ITEM, TOKEN);
 
         assertEquals(ItemStatus.TRIAGING, item().status, "the reviewer sends the pin back to the author: " + out);
+    }
+
+    @Test
+    void shouldDropAnotherFlowsCopyOfADecisionAboutAnItemThatAbortRemoves() {
+        WorkState st = state(ItemStatus.NEEDS_HUMAN);
+        st.mode = "service";
+        WorkState.Pending copy = new WorkState.Pending();
+        copy.type = "defect";
+        copy.flowId = "order.cancel"; // service mode moved the shared item's decision to the flow that asked it
+        copy.itemId = ITEM;
+        copy.prompt = "is it a product defect?";
+        st.parked.add(copy);
+        st.pending = copy;
+        store.save(st);
+
+        engine().abort("order.create");
+
+        WorkState after = store.load();
+        assertNull(after.pending, "a decision about a discarded item cannot be answered");
+        assertEquals(List.of(), after.parked);
     }
 
     @Test

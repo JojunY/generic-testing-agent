@@ -138,28 +138,31 @@ public final class AssertionScanner {
     }
 
     /** Calls whose arguments are a wait bound or a timeout: not expected values, and not locked (plan §5.3 item 3). */
-    private static final Set<String> DURATION_CALLS = Set.of(
-            "atMost",
-            "atLeast",
-            "during",
-            "pollDelay",
-            "pollInterval",
-            "timeout",
-            "ofNanos",
-            "ofMillis",
-            "ofSeconds",
-            "ofMinutes",
-            "ofHours");
+    private static final Set<String> WAIT_CALLS =
+            Set.of("during", "pollDelay", "pollInterval", "timeout", "assertTimeout", "assertTimeoutPreemptively");
 
-    /** A literal or a constant passed straight to a duration call, such as the 5 of {@code atMost(5, SECONDS)}. */
+    /** Awaitility's bounds; Mockito's {@code atMost(1)} and {@code atLeast(3)} are call counts, expected values. */
+    private static final Set<String> AWAIT_BOUNDS = Set.of("atMost", "atLeast");
+
+    /** A duration factory is a wait only when passed to a wait: {@code isEqualTo(Duration.ofMinutes(30))} asserts. */
+    private static final Set<String> DURATION_FACTORIES =
+            Set.of("ofNanos", "ofMillis", "ofSeconds", "ofMinutes", "ofHours");
+
+    /**
+     * A literal or a constant passed straight to a wait or timeout, such as the 5 of {@code atMost(5, SECONDS)} or of
+     * {@code atMost(Duration.ofSeconds(5))}.
+     */
     static boolean isDuration(Expression e) {
-        return e.getParentNode().orElse(null) instanceof MethodCallExpr call
-                && DURATION_CALLS.contains(call.getNameAsString())
-                // Mockito's atLeast(2)/atMost(2) is a call count, not Awaitility's atMost(5, SECONDS)
-                && !(call.getArguments().size() == 1
-                        && (call.getNameAsString().equals("atLeast")
-                                || call.getNameAsString().equals("atMost")))
-                && call.getArguments().stream().anyMatch(a -> a == e);
+        if (!(e.getParentNode().orElse(null) instanceof MethodCallExpr call)
+                || call.getArguments().stream().noneMatch(a -> a == e)) {
+            return false;
+        }
+        String name = call.getNameAsString();
+        return WAIT_CALLS.contains(name)
+                || (AWAIT_BOUNDS.contains(name)
+                        && (call.getArguments().size() == 2
+                                || (e instanceof MethodCallExpr f && DURATION_FACTORIES.contains(f.getNameAsString()))))
+                || (DURATION_FACTORIES.contains(name) && isDuration(call));
     }
 
     private static final Set<String> STIMULUS_CALLS = Set.of(
@@ -257,11 +260,8 @@ public final class AssertionScanner {
                     // the rows of a parameterized test hold its expected values: locked, and THEN values
                     statements.add(normalize(a));
                     collectTokens(a, constants, tokens);
-                    a.findAll(StringLiteralExpr.class).forEach(row -> {
-                        for (String cell : row.asString().split(",")) {
-                            tokens.add(cell.strip().replaceAll("^'(.*)'$", "$1"));
-                        }
-                    });
+                    a.findAll(StringLiteralExpr.class).forEach(x -> csvCells(x.asString(), tokens));
+                    a.findAll(TextBlockLiteralExpr.class).forEach(x -> csvCells(x.asString(), tokens));
                 } else if (n.equals("MethodSource")) {
                     // the provider's arguments are inputs: watched like a helper; no name means the test's own
                     List<StringLiteralExpr> names = a.findAll(StringLiteralExpr.class);
@@ -320,6 +320,16 @@ public final class AssertionScanner {
                 .forEach(f -> f.findAll(StringLiteralExpr.class)
                         .forEach(x -> hashResource(x.getValue(), testResources, watched)));
         return new ScenarioOracle(methods, statements, tokens, Hashes.shortSha(watched.toString()));
+    }
+
+    /** The cells of {@code @CsvSource} rows, without the quotes of a quoted cell. */
+    static void csvCells(String rows, Set<String> tokens) {
+        for (String cell : rows.split("[,\n]")) {
+            String value = cell.strip().replaceAll("^'(.*)'$", "$1");
+            if (!value.isEmpty()) {
+                tokens.add(value);
+            }
+        }
     }
 
     static boolean isTest(MethodDeclaration m) {

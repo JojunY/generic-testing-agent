@@ -101,7 +101,7 @@ public final class Gate {
         Map<String, TestOutcome> byScenario = new HashMap<>();
         for (TestOutcome c : results) {
             if (c.scenarioId() != null) {
-                byScenario.merge(c.scenarioId(), c, (a, b) -> a.passed() ? b : a);
+                byScenario.merge(c.scenarioId(), c, (a, b) -> severity(b) > severity(a) ? b : a);
             }
         }
         Set<String> changedSpecFlows = changedSpecFlows(baseRef);
@@ -235,7 +235,7 @@ public final class Gate {
                     continue; // step ① checks it
                 }
                 TestOutcome tc = byScenario.get(s.id());
-                if (!verifiedNow || tc == null) {
+                if (!verifiedNow || tc == null || "skipped".equals(tc.outcome)) { // a disabled test runs as skipped
                     r.failures.add(new Condition(
                             ErrorCode.GATE_SCENARIO_UNVERIFIED.name(),
                             s.id(),
@@ -317,6 +317,11 @@ public final class Gate {
         boolean anyWaived = r.failures.stream().anyMatch(c -> c.waived);
         r.decision = anyFail ? "fail" : anyWaived ? "waived" : !r.concerns.isEmpty() ? "concerns" : "pass";
         return r;
+    }
+
+    /** A scenario with several test cases is as bad as its worst: a failure over a disabled test over a pass. */
+    private static int severity(TestOutcome t) {
+        return t.passed() ? 0 : "skipped".equals(t.outcome) ? 1 : 2;
     }
 
     private Map<String, Spec> currentSpecs() {

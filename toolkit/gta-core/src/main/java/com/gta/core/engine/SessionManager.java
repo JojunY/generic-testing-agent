@@ -106,7 +106,10 @@ final class SessionManager {
         return recovered;
     }
 
-    /** An item an agent was editing goes back to pending; the files it changed in its scope are backed up first. */
+    /**
+     * An item an agent was editing goes back to pending; the files it changed in its scope are backed up first. They stay
+     * in the tree and count as the item's own work, so its commit takes them although its next baseline holds them.
+     */
     private void resetEditing(WorkState st, WorkState.ItemState s, Instant now, Map<String, Object> recovered) {
         Path backup = paths.recover().resolve(Ids.itemKey(s.id) + "-" + now.getEpochSecond());
         try {
@@ -115,7 +118,12 @@ final class SessionManager {
             if (s.baseline != null) {
                 cc.changedSince(s.baseline).stream()
                         .filter(f -> ChangeChecker.matchesAny(f, item.ownsFiles))
-                        .forEach(f -> cc.backup(f, backup));
+                        .forEach(f -> {
+                            cc.backup(f, backup);
+                            if (!s.written.contains(f)) {
+                                s.written.add(f);
+                            }
+                        });
             }
         } catch (GtaException e) {
             if (e.code() != ErrorCode.USAGE_UNKNOWN_ITEM) {
